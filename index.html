@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZZ asesor</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Crect x='3' y='3' width='58' height='58' rx='12' fill='none' stroke='%2338b2ac' stroke-width='2.5'/%3E%3Cpolyline points='14,42 26,30 35,37 50,19' fill='none' stroke='%2322c55e' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpolyline points='40,19 50,19 50,29' fill='none' stroke='%2322c55e' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='14' cy='42' r='3.5' fill='%2338b2ac'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --card-dark: #1e293b;
+      --border-color: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38b2ac;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --primary: #3b82f6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background-color: var(--bg-dark); color: var(--text-main); }
+
+    #auth-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .auth-card {
+      background: var(--card-dark);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 420px;
+      padding: 28px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+
+    .auth-header { text-align: center; margin-bottom: 20px; }
+    .auth-header h1 { font-size: 1.4rem; color: var(--accent); margin-bottom: 6px; }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 20px;
+      background: var(--bg-dark);
+      padding: 4px;
+      border-radius: 8px;
+    }
+
+    .auth-tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 8px 6px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .auth-tab-btn.active {
+      background: var(--card-dark);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+    }
+
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 5px; }
+    .form-group input, .form-group textarea {
+      width: 100%;
+      background: var(--bg-dark);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+    .form-group input:focus, .form-group textarea:focus { border-color: var(--accent); outline: none; }
+
+    #app-container { display: none; padding-bottom: 80px; }
+
+    header {
+      background-color: var(--card-dark);
+      border-bottom: 1px solid var(--border-color);
+      padding: 15px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    header h1 { font-size: 1.25rem; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+
+    main { width: 100%; max-width: 100%; margin: 20px 0; padding: 0 20px; }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    #tab-apuestas {
+      zoom: 0.78;
+    }
+
+    #modalNuevoRegistro {
+      zoom: 0.98;
+    }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: var(--card-dark);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 15px;
+      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+    }
+
+    .card h3 { font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px; }
+    .card .value { font-size: 1.5rem; font-weight: bold; }
+
+    .table-container {
+      background: var(--card-dark);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      min-height: 280px;
+      max-height: 620px;
+      overflow-y: auto;
+      overflow-x: auto;
+      margin-top: 15px;
+      position: relative;
+    }
+
+    #tab-apuestas .table-container {
+      max-height: 820px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background-color: var(--bg-dark);
+      color: var(--text-muted);
+      font-weight: 600;
+      z-index: 10;
+    }
+
+    tr:hover { background-color: rgba(255,255,255,0.02); }
+
+    input, select {
+      background: #0f172a;
+      border: 1px solid var(--border-color);
+      color: white;
+      padding: 6px 8px;
+      border-radius: 4px;
+      font-size: 0.85rem;
+    }
+
+    input:focus, select:focus { border-color: var(--accent); outline: none; }
+
+    .btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.82rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn-block { width: 100%; justify-content: center; padding: 10px 14px; }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-success { background: var(--success); color: white; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-secondary { background: var(--border-color); color: white; }
+
+    .btn-calc {
+      padding: 4px 6px;
+      font-size: 0.75rem;
+      margin-right: 2px;
+    }
+
+    .actions-cell { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+
+    .fila-editando {
+      background-color: rgba(255, 193, 7, 0.15) !important;
+    }
+
+    @keyframes moverIzquierda {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(4px); }
+    }
+    @keyframes moverDerecha {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-4px); }
+    }
+
+    #auth-mensaje {
+      display: none;
+      margin-top: 15px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      font-size: 0.82rem;
+      line-height: 1.4;
+    }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--card-dark);
+      border-top: 1px solid var(--border-color);
+      display: flex; justify-content: space-around;
+      padding: 10px 0; z-index: 1000;
+    }
+
+    .nav-item {
+      background: none; border: none; color: var(--text-muted);
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      font-size: 0.75rem; cursor: pointer;
+    }
+    .nav-item.active { color: var(--accent); font-weight: bold; }
+    .nav-item i { font-size: 1.2rem; }
+  </style>
+</head>
+<body>
+
+  <!-- 1. PANTALLA DE ACCESO Y SOLICITUD DE ALTA -->
+  <div id="auth-screen">
+    <div class="auth-card">
+      <div class="auth-header">
+        <h1><i class="bi bi-graph-up-arrow"></i> ZZ asesor</h1>
+        <p style="font-size: 0.82rem; color: var(--text-muted);">Acceso privado con autorización previa</p>
+      </div>
+
+      <div class="auth-tabs">
+        <button id="tab-btn-login" class="auth-tab-btn active" onclick="mostrarVistaAuth('login')">Iniciar sesión</button>
+        <button id="tab-btn-solicitud" class="auth-tab-btn" onclick="mostrarVistaAuth('solicitud')">Solicitar alta</button>
+        <button id="tab-btn-activar" class="auth-tab-btn" onclick="mostrarVistaAuth('activar')">Ya autorizado</button>
+      </div>
+
+      <form id="form-login" onsubmit="iniciarSesion(event)">
+        <div class="form-group">
+          <label for="loginEmail">Correo electrónico</label>
+          <input type="email" id="loginEmail" required placeholder="tu@correo.com">
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">Contraseña</label>
+          <input type="password" id="loginPassword" required placeholder="••••••••">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Entrar</button>
+      </form>
+
+      <form id="form-solicitud" style="display: none;" onsubmit="enviarSolicitudAlta(event)">
+        <div class="form-group">
+          <label for="regNombre">Nombre o alias</label>
+          <input type="text" id="regNombre" placeholder="Tu nombre">
+        </div>
+        <div class="form-group">
+          <label for="regEmail">Correo electrónico</label>
+          <input type="email" id="regEmail" required placeholder="tu@correo.com">
+        </div>
+        <div class="form-group">
+          <label for="regComoLlego">¿Cómo has llegado a esta web?</label>
+          <textarea id="regComoLlego" rows="2" required placeholder="Cuéntanos brevemente cómo nos has conocido..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-success btn-block">Solicitar acceso</button>
+      </form>
+
+      <form id="form-activar" style="display: none;" onsubmit="activarCuentaConPassword(event)">
+        <p style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 12px;">
+          Si el administrador ya ha autorizado tu correo-e, elige aquí tu contraseña de acceso.
+        </p>
+        <div class="form-group">
+          <label for="actEmail">Correo electrónico autorizado</label>
+          <input type="email" id="actEmail" required placeholder="tu@correo.com">
+        </div>
+        <div class="form-group">
+          <label for="actPassword">Elige tu contraseña (mín. 6 caracteres)</label>
+          <input type="password" id="actPassword" required placeholder="••••••••">
+        </div>
+        <div class="form-group">
+          <label for="actPassword2">Repite tu contraseña</label>
+          <input type="password" id="actPassword2" required placeholder="••••••••">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Crear contraseña y entrar</button>
+      </form>
+
+      <div id="auth-mensaje"></div>
+    </div>
+  </div>
+
+  <!-- 2. APLICACIÓN PRINCIPAL -->
+  <div id="app-container">
+    <header>
+      <h1><i class="bi bi-graph-up-arrow"></i> ZZ asesor</h1>
+
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <button id="btnNuevoRegistroAdmin" class="btn" style="display: none; background: #475569; color: #ffffff; padding: 6px 14px; font-weight: 800; font-size: 0.85rem; border-radius: 6px; border: 1px solid #334155; align-items: center; gap: 8px;">
+          <span style="font-size: 1rem; animation: moverIzquierda 1s infinite alternate;">👉</span>
+          <span>Nuevo Registro</span>
+          <span style="font-size: 1rem; animation: moverDerecha 1s infinite alternate;">👈</span>
+        </button>
+
+        <span id="usuarioActivoBadge" style="font-size: 0.78rem; color: var(--text-muted);"></span>
+        <span id="syncStatus" style="font-size: 0.75rem; color: var(--text-muted);">Conectando...</span>
+        <button class="btn btn-danger" style="padding: 5px 10px; font-size: 0.75rem;" onclick="cerrarSesion()">Salir</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- PESTAÑA 1: RESUMEN / DASHBOARD -->
+      <section id="tab-dashboard" class="tab-content active">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
+          <h2 style="margin: 0; font-size: 1.1rem;">Resumen Global y por Casas</h2>
+
+          <!-- Filtro de fechas para el Dashboard -->
+          <div style="display: flex; gap: 8px; align-items: center; font-size: 0.85rem; background: var(--card-dark); padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border-color); flex-wrap: wrap;">
+            <span style="color: var(--text-muted);">Desde:</span>
+            <input type="date" id="dashFiltroDesde" onchange="if(typeof loadDashboard==='function') loadDashboard(); if(typeof loadDashboardTablaCentral==='function') loadDashboardTablaCentral();" style="padding: 3px 6px; font-size: 0.8rem; background: var(--bg-dark); color: white; border: 1px solid var(--border-color); border-radius: 4px;">
+
+            <span style="color: var(--text-muted);">Hasta:</span>
+            <input type="date" id="dashFiltroHasta" onchange="if(typeof loadDashboard==='function') loadDashboard(); if(typeof loadDashboardTablaCentral==='function') loadDashboardTablaCentral();" style="padding: 3px 6px; font-size: 0.8rem; background: var(--bg-dark); color: white; border: 1px solid var(--border-color); border-radius: 4px;">
+
+            <button type="button" style="background: rgba(255, 255, 255, 0.1); color: white; border: 1px solid var(--border-color); padding: 4px 10px; font-size: 0.75rem; border-radius: 4px; cursor: pointer; transition: background 0.2s;" onclick="document.getElementById('dashFiltroDesde').value=''; document.getElementById('dashFiltroHasta').value=''; if(typeof loadDashboard==='function') loadDashboard(); if(typeof loadDashboardTablaCentral==='function') loadDashboardTablaCentral();" onmouseover="this.style.background='rgba(255, 255, 255, 0.25)'" onmouseout="this.style.background='rgba(255, 255, 255, 0.1)'" title="Limpiar fechas">
+              Limpiar
+            </button>
+          </div>
+        </div>
+
+        <!-- CONTENEDOR FLEXIBLE EXCLUSIVO PARA LA PESTAÑA 1 -->
+        <div style="display: flex; gap: 20px; align-items: flex-start; width: 100%; flex-wrap: wrap;">
+          <!-- COLUMNA CENTRAL -->
+          <div style="flex: 1; min-width: 280px;">
+            <div class="dashboard-grid">
+              <div class="card">
+                <h3>Beneficio Total</h3>
+                <div class="value" id="totBeneficio" style="color: var(--success);">0 €</div>
+              </div>
+              <div class="card">
+                <h3>Volumen Apostado</h3>
+                <div class="value" id="totVolumen">0 €</div>
+              </div>
+              <div class="card">
+                <h3>Apuestas Registradas</h3>
+                <div class="value" id="totApuestas">0</div>
+              </div>
+            </div>
+
+            <!-- Contenedor donde se inyecta dinámicamente la tabla analítica -->
+            <div id="tablaCasasRendimiento"></div>
+          </div>
+
+          <!-- COLUMNA LATERAL DERECHA -->
+          <aside id="sidebar-historico" style="width: 320px; flex-shrink: 0; background: var(--card-dark); border: 1px solid var(--border-color); border-radius: 8px; padding: 15px; max-height: calc(100vh - 140px); overflow-y: auto; position: sticky; top: 20px;">
+            <h3 style="font-size: 0.95rem; margin-bottom: 15px; color: var(--text-main); border-bottom: 1px solid var(--border-color); padding-bottom: 8px;">
+              Resumen Mensual
+            </h3>
+            <div id="contenedorMeses" style="display: flex; flex-direction: column; gap: 8px;"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 2: APUESTAS -->
+      <section id="tab-apuestas" class="tab-content">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; background: var(--card-dark); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border-color); flex-wrap: wrap; gap: 10px;">
+          <h2 style="font-size: 1.1rem; margin: 0;">Historial de Apuestas</h2>
+
+          <div style="display: flex; gap: 8px; align-items: center; font-size: 0.85rem; flex-wrap: wrap;">
+            <span style="color: var(--text-muted);">Desde:</span>
+            <input type="date" id="filtroDesde" onchange="loadApuestas()" style="padding: 3px 6px; font-size: 0.8rem; background: var(--bg-dark); color: white; border: 1px solid var(--border-color); border-radius: 4px;">
+
+            <span style="color: var(--text-muted);">Hasta:</span>
+            <input type="date" id="filtroHasta" onchange="loadApuestas()" style="padding: 3px 6px; font-size: 0.8rem; background: var(--bg-dark); color: white; border: 1px solid var(--border-color); border-radius: 4px;">
+
+            <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 0.8rem;" onclick="limpiarFiltrosFechas()" title="Limpiar fechas"><i class="bi bi-x-lg"></i></button>
+          </div>
+
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <button class="btn btn-success" onclick="exportarAExcel()"><i class="bi bi-file-earmark-excel"></i> Exportar Vista</button>
+            <button class="btn btn-primary" onclick="loadApuestas()"><i class="bi bi-arrow-clockwise"></i> Actualizar</button>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Fecha</th>
+                <th>Casa</th>
+                <th>Tipo</th>
+                <th>Evento</th>
+                <th>Mercado</th>
+                <th>Deporte</th>
+                <th onclick="ordenarPor('error_pct')" style="cursor: pointer;" title="Ordenar por Error">Error (%) ↕</th>
+                <th>ROI %</th>
+                <th onclick="ordenarPor('cuota')" style="cursor: pointer;" title="Ordenar por Cuota">Cuota ↕</th>
+                <th onclick="ordenarPor('k_pct')" style="cursor: pointer;" title="Ordenar por K">K (%) ↕</th>
+                <th>Cantidad (€) (I)</th>
+                <th>Resultado (L)</th>
+                <th>Beneficio</th>
+                <th>Libre</th>
+                <th>Año</th>
+                <th>Fecha_Click</th>
+                <th style="text-align: right;">Acciones</th>
+              </tr>
+
+              <tr style="background: var(--bg-dark);">
+                <th></th>
+                <th></th>
+
+                <th style="position: relative; padding: 4px;">
+                  <div onclick="toggleDropdown('dropdownCasa', event)" style="background: var(--card-dark); border: 1px solid var(--border-color); border-radius: 4px; padding: 4px 8px; font-size: 0.75rem; cursor: pointer; display: flex; justify-content: space-between; align-items: center; color: white;">
+                    <span id="labelCasa">Todas</span> <i class="bi bi-chevron-down"></i>
+                  </div>
+                  <div id="dropdownCasa" style="display: none; position: absolute; top: 100%; left: 0; z-index: 100; background: var(--card-dark); border: 1px solid var(--border-color); border-radius: 4px; width: 160px; max-height: 180px; overflow-y: auto; padding: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); text-align: left;"></div>
+                </th>
+
+                <th style="position: relative; padding: 4px;">
+                  <div onclick="toggleDropdown('dropdownTipo', event)" style="background: var(--card-dark); border: 1px solid var(--border-color); border-radius: 4px; padding: 4px 8px; font-size: 0.75rem; cursor: pointer; display: flex; justify-content: space-between; align-items: center; color: white;">
+                    <span id="labelTipo">Todos</span> <i class="bi bi-chevron-down"></i>
+                  </div>
+                  <div id="dropdownTipo" style="display: none; position: absolute; top: 100%; left: 0; z-index: 100; background: var(--card-dark); border: 1px solid var(--border-color); border-radius: 4px; width: 160px; max-height: 180px; overflow-y: auto; padding: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); text-align: left;"></div>
+                </th>
+
+                <th style="padding: 4px;">
+                  <input type="text" id="filtroEvento" placeholder="Buscar..." oninput="loadApuestas()" style="width: 100%; font-size: 0.75rem; background: var(--card-dark); color: white; border: 1px solid var(--border-color); border-radius: 4px; padding: 4px 6px;">
+                </th>
+
+                <th style="padding: 4px;">
+                  <input type="text" id="filtroMercado" placeholder="Buscar..." oninput="loadApuestas()" style="width: 100%; font-size: 0.75rem; background: var(--card-dark); color: white; border: 1px solid var(--border-color); border-radius: 4px; padding: 4px 6px;">
+                </th>
+
+                <th style="position: relative; padding: 4px;">
+                  <div onclick="toggleDropdown('dropdownDeporte', event)" style="background: var(--card-dark); border: 1px solid var(--border-color); border-radius: 4px; padding: 4px 8px; font-size: 0.75rem; cursor: pointer; display: flex; justify-content: space-between; align-items: center; color: white;">
+                    <span id="labelDeporte">Todos</span> <i class="bi bi-chevron-down"></i>
+                  </div>
+                  <div id="dropdownDeporte" style="display: none; position: absolute; top: 100%; left: 0; z-index: 100; background: var(--card-dark); border: 1px solid var(--border-color); border-radius: 4px; width: 160px; max-height: 180px; overflow-y: auto; padding: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); text-align: left;"></div>
+                </th>
+
+                <th></th>
+                <th></th>
+                <th></th>
+                <th></th>
+                <th></th>
+
+                <th style="position: relative; padding: 4px;">
+                  <div onclick="toggleDropdown('dropdownResultado', event)" style="background: var(--card-dark); border: 1px solid var(--border-color); border-radius: 4px; padding: 4px 8px; font-size: 0.75rem; cursor: pointer; display: flex; justify-content: space-between; align-items: center; color: white;">
+                    <span id="labelResultado">Todos</span> <i class="bi bi-chevron-down"></i>
+                  </div>
+                  <div id="dropdownResultado" style="display: none; position: absolute; top: 100%; left: 0; z-index: 100; background: var(--card-dark); border: 1px solid var(--border-color); border-radius: 4px; width: 160px; max-height: 180px; overflow-y: auto; padding: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); text-align: left;">
+                    <label style="display: block; font-size: 0.75rem; padding: 2px 0; cursor: pointer;"><input type="checkbox" value="__NULL__" onchange="actualizarFiltroMultiselect('Resultado')"> Sin resultado</label>
+                    <label style="display: block; font-size: 0.75rem; padding: 2px 0; cursor: pointer;"><input type="checkbox" value="OK" onchange="actualizarFiltroMultiselect('Resultado')"> OK</label>
+                    <label style="display: block; font-size: 0.75rem; padding: 2px 0; cursor: pointer;"><input type="checkbox" value="KO" onchange="actualizarFiltroMultiselect('Resultado')"> KO</label>
+                    <label style="display: block; font-size: 0.75rem; padding: 2px 0; cursor: pointer;"><input type="checkbox" value="DRAW" onchange="actualizarFiltroMultiselect('Resultado')"> DRAW</label>
+                    <label style="display: block; font-size: 0.75rem; padding: 2px 0; cursor: pointer;"><input type="checkbox" value="HL" onchange="actualizarFiltroMultiselect('Resultado')"> HL</label>
+                    <label style="display: block; font-size: 0.75rem; padding: 2px 0; cursor: pointer;"><input type="checkbox" value="HW" onchange="actualizarFiltroMultiselect('Resultado')"> HW</label>
+                  </div>
+                </th>
+
+                <th></th>
+                <th></th>
+                <th></th>
+                <th></th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="tablaApuestasBody">
+              <tr><td colspan="18" style="text-align: center; color: var(--text-muted);">Cargando apuestas...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 3: CASAS DE APUESTAS -->
+      <section id="tab-casas" class="tab-content">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+          <h2 style="margin: 0; font-size: 1.1rem;">Gestión de Casas de Apuestas</h2>
+          <button class="btn btn-success" onclick="exportarCasasCSV()">📥 Exportar CSV</button>
+        </div>
+
+        <div class="card" style="margin-bottom: 15px;">
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <input type="text" id="nuevaCasaNombre" placeholder="Nombre de la nueva casa..." style="flex: 1; min-width: 200px;">
+            <button class="btn btn-success" onclick="crearCasa()">Añadir Casa</button>
+            <button class="btn btn-secondary" onclick="cambiarOrdenCasas()" title="Ordenar A-Z / Z-A">🔄 Ordenar</button>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Nombre</th>
+                <th>Estado</th>
+                <th>Uso</th>
+                <th>Comentarios</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tablaCasasBody">
+              <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Cargando casas...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 4: TRANSACCIONES -->
+      <section id="tab-transacciones" class="tab-content" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+          <h2 style="margin: 0; font-size: 1.1rem;">Gestión de Transacciones (Ingresos y Retiradas)</h2>
+        </div>
+
+        <div class="card" style="margin-bottom: 20px;">
+          <h3 id="formTransaccionTitulo" style="font-size: 0.95rem; margin-bottom: 15px;">Nueva Transacción</h3>
+          <input type="hidden" id="transaccionIdEditando" value="">
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end;">
+            <div>
+              <label style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 4px;">Fecha</label>
+              <input type="datetime-local" id="transFecha" style="width: 100%;">
+            </div>
+            <div>
+              <label style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 4px;">Casa de Apuestas</label>
+              <select id="transCasa" style="width: 100%;"></select>
+            </div>
+            <div>
+              <label style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 4px;">Tipo</label>
+              <select id="transTipo" style="width: 100%;">
+                <option value="Depósito">Depósito (+)</option>
+                <option value="Retirada">Retirada (-)</option>
+                <option value="Bono">Bono (+)</option>
+                <option value="Regularización">Regularización (+/-)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 4px;">Importe (€)</label>
+              <input type="number" step="0.01" id="transImporte" placeholder="Ej: 50.00" style="width: 100%;">
+            </div>
+            <div>
+              <label style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 4px;">Método</label>
+              <input type="text" id="transMetodo" placeholder="Ej: Bizum, Tarjeta..." style="width: 100%;">
+            </div>
+            <div>
+              <label style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 4px;">Notas</label>
+              <input type="text" id="transNotas" placeholder="Opcional" style="width: 100%;">
+            </div>
+          </div>
+
+          <div style="margin-top: 15px; display: flex; gap: 10px;">
+            <button class="btn btn-success" onclick="guardarTransaccion()">Guardar Transacción</button>
+            <button class="btn btn-secondary" id="btnCancelarEdicion" style="display: none;" onclick="cancelarEdicionTransaccion()">Cancelar</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+            <h3 style="font-size: 0.9rem; margin: 0;">Historial de Transacciones</h3>
+            <div style="display: flex; gap: 8px; font-size: 0.75rem; align-items: center;">
+              <span style="color: var(--text-muted);">Ordenar por:</span>
+              <button class="btn btn-secondary" style="padding: 4px 8px;" onclick="ordenarTransacciones('fecha')">📅 Fecha ↕</button>
+              <button class="btn btn-secondary" style="padding: 4px 8px;" onclick="ordenarTransacciones('casa')">🏠 Casa ↕</button>
+              <button class="btn btn-success" style="padding: 4px 8px;" onclick="exportarTransaccionesExcel()">📊 Exportar Excel</button>
+            </div>
+          </div>
+
+          <div class="table-container" style="max-height: 450px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Casa</th>
+                  <th>Tipo</th>
+                  <th>Importe</th>
+                  <th>Método</th>
+                  <th>Notas</th>
+                  <th style="text-align: right;">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tablaTransaccionesBody">
+                <tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 20px;">Cargando transacciones...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-item active" onclick="switchTab('tab-dashboard', this)"><i class="bi bi-speedometer2"></i><span>Resumen</span></button>
+      <button class="nav-item" onclick="switchTab('tab-apuestas', this)"><i class="bi bi-table"></i><span>Apuestas</span></button>
+      <button class="nav-item" onclick="switchTab('tab-casas', this)"><i class="bi bi-building"></i><span>Casas</span></button>
+      <button class="nav-item" onclick="switchTab('tab-transacciones', this)"><i class="bi bi-cash-coin"></i><span>Transacciones</span></button>
+    </nav>
+  </div>
+
+  <!-- MODAL NUEVO REGISTRO (SOLO ADMIN) -->
+  <div id="modalNuevoRegistro" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 1000; overflow-y: auto; padding: 0px 100px;">
+    <div style="background: #f8fafc; max-width: 950px; margin: 10px auto 1px auto; padding: 2px 30px 16px 30px; border-radius: 10px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); position: relative; font-family: sans-serif; color: #1f2937;">
+      <button onclick="cerrarModalNuevoRegistro()" style="position: absolute; top: 3px; right: 10px; background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b; z-index: 10;">&times;</button>
+
+      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; padding-right: 35px; margin-bottom: 12px; margin-top: 0;">
+        <h3 style="margin: 0; font-size: 0.9rem; color: #1e293b;">
+          📝 Formulario de Entrada de Apuestas (Nuevo Registro)
+        </h3>
+
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+          <a href="calculadora.html" onclick="event.preventDefault(); window.open(this.href, 'CalculadoraHibrida', 'width=1200,height=600,scrollbars=yes,resizable=yes');" style="background: rgba(255, 255, 255, 0.2); color: #000000; padding: 2px 6px; font-weight: 500; font-size: 0.65rem; border-radius: 6px; cursor: pointer; border: 1px solid rgba(0, 0, 0, 0.08); display: inline-flex; align-items: center; gap: 4px; text-decoration: none;">
+            <span style="font-size: 0.8rem; animation: moverIzquierda 1s infinite alternate;">👉</span>
+            <span>Calculadora Híbrida</span>
+            <span style="font-size: 0.8rem; animation: moverDerecha 1s infinite alternate;">👈</span>
+          </a>
+
+          <a href="suresFB.html" onclick="event.preventDefault(); window.open(this.href, 'CalculadoraFreeBet', 'width=1200,height=600,scrollbars=yes,resizable=yes');" style="background: rgba(255, 255, 255, 0.2); color: #000000; padding: 2px 6px; font-weight: 500; font-size: 0.65rem; border-radius: 6px; cursor: pointer; border: 1px solid rgba(0, 0, 0, 0.08); display: inline-flex; align-items: center; gap: 4px; text-decoration: none;">
+            <span style="font-size: 0.8rem; animation: moverIzquierda 1s infinite alternate;">👉</span>
+            <span>Calculadora FreeBet</span>
+            <span style="font-size: 0.8rem; animation: moverDerecha 1s infinite alternate;">👈</span>
+          </a>
+
+          <a href="exchange.html" onclick="event.preventDefault(); window.open(this.href, 'ExchangeCalc', 'width=1200,height=600,scrollbars=yes,resizable=yes');" style="background: rgba(255, 255, 255, 0.2); color: #000000; padding: 2px 6px; font-weight: 500; font-size: 0.65rem; border-radius: 6px; cursor: pointer; border: 1px solid rgba(0, 0, 0, 0.08); display: inline-flex; align-items: center; gap: 4px; text-decoration: none;">
+            <span style="font-size: 0.8rem; animation: moverIzquierda 1s infinite alternate;">👉</span>
+            <span>Exchange</span>
+            <span style="font-size: 0.8rem; animation: moverDerecha 1s infinite alternate;">👈</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- 1. BARRA SUPERIOR -->
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 15px;">
+        <div style="display: flex; gap: 7px; flex-wrap: wrap; align-items: center;">
+          <button id="btnBarra1Value" class="btn-barra1" style="background: #1e293b; color: white; padding: 8px 12px; border-radius: 4px; font-size: 0.8rem; cursor: pointer; border: 2px solid transparent;" onclick="seleccionarOpcionBarra1('1Value')">1 Value</button>
+          <button id="btnBarra2Value" class="btn-barra1" style="background: #1e293b; color: white; padding: 8px 12px; border-radius: 4px; font-size: 0.8rem; cursor: pointer; border: 2px solid transparent;" onclick="seleccionarOpcionBarra1('2Value')">2 Values</button>
+          <button id="btnBarraSure" class="btn-barra1" style="background: #1e293b; color: white; padding: 8px 12px; border-radius: 4px; font-size: 0.8rem; cursor: pointer; border: 2px solid transparent;" onclick="seleccionarOpcionBarra1('Sure')">Sure</button>
+          <button id="btnBarraHibrido" class="btn-barra1" style="background: #1e293b; color: white; padding: 8px 12px; border-radius: 4px; font-size: 0.8rem; cursor: pointer; border: 2px solid transparent;" onclick="seleccionarOpcionBarra1('Hibrido')">Híbrido</button>
+          <button id="btnBarraSureFB" class="btn-barra1" style="background: #1e293b; color: white; padding: 8px 12px; border-radius: 4px; font-size: 0.8rem; cursor: pointer; border: 2px solid transparent;" onclick="seleccionarOpcionBarra1('SureFB')">Sure FB</button>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; gap: 6px; background: #f1f5f9; padding: 5px 10px; border-radius: 6px; border: 1px solid #cbd5e1;">
+            <label for="STAKE" style="font-size: 0.75rem; font-weight: bold; color: #475569; margin: 0;">STAKE:</label>
+            <input type="number" id="STAKE" value="50" style="width: 70px; padding: 4px; border: 1px solid #cbd5e1; border-radius: 4px; text-align: center; font-weight: bold; background: #ffffff; color: #0f172a;">
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 6px; background: #f1f5f9; padding: 5px 10px; border-radius: 6px; border: 1px solid #cbd5e1;">
+            <label for="tasaUSDT" style="font-size: 0.75rem; font-weight: bold; color: #475569; margin: 0;">💱USDT</label>
+            <input type="number" id="tasaUSDT" value="1.000" step="0.001" style="width: 70px; padding: 4px; border: 1px solid #cbd5e1; border-radius: 4px; text-align: center; font-weight: bold; background: #ffffff; color: #0f172a;">
+            <span style="font-size: 0.85rem; font-weight: bold; color: #475569;">€</span>
+          </div>
+
+          <div style="background: #e2e8f0; padding: 6px 12px; border-radius: 6px; border: 1px solid #cbd5e1;">
+            <span id="labelFechaHoy" style="font-weight: bold; color: #475569; font-size: 0.7rem;">📅 <span id="textoFechaActual"></span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. SEGUNDA ZONA: CÁLCULO, COMENTARIOS, REGISTRAR Y LIMPIAR -->
+      <div style="display: flex; align-items: center; justify-content: space-between; background: #f1f5f9; padding: 6px 12px; border-radius: 6px; margin-bottom: 8px; gap: 10px; flex-wrap: wrap;">
+        <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+          <button id="btnCalc1Value" class="btn-calc" disabled style="background: #94a3b8; color: white; border: none; padding: 7px 12px; border-radius: 4px; font-size: 0.75rem; font-weight: bold; cursor: not-allowed;">Calcular 1 Value</button>
+          <button id="btnCalc2Values" class="btn-calc" disabled style="background: #94a3b8; color: white; border: none; padding: 7px 12px; border-radius: 4px; font-size: 0.75rem; font-weight: bold; cursor: not-allowed;">Calcular 2 Values</button>
+          <button id="btnCalcSure" class="btn-calc" disabled style="background: #94a3b8; color: #cbd5e1; border: 1px solid #94a3b8; padding: 7px 10px; border-radius: 4px; font-size: 0.75rem; cursor: not-allowed;">Calcular Sure</button>
+          <button id="btnCalcHibrido" class="btn-calc" disabled style="background: #94a3b8; color: #cbd5e1; border: 1px solid #94a3b8; padding: 7px 10px; border-radius: 4px; font-size: 0.75rem; cursor: not-allowed;">Calcular Híbrido</button>
+          <button id="btnCalcSureFB" class="btn-calc" disabled style="background: #94a3b8; color: #cbd5e1; border: 1px solid #94a3b8; padding: 7px 10px; border-radius: 4px; font-size: 0.75rem; cursor: not-allowed;">Calcular Sure FB</button>
+        </div>
+
+        <div style="display: flex; align-items: center;">
+          <input type="text" id="comentarios1" size="14" maxlength="200" disabled placeholder="Comentarios" style="padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.8rem; background: #e2e8f0; color: #0f172a;">
+        </div>
+
+        <div>
+          <button class="btn-calc" id="btnRegistrarDatos" disabled style="background: #94a3b8; color: white; padding: 7px 14px; border-radius: 4px; font-weight: bold; font-size: 0.75rem; cursor: not-allowed; opacity: 1;" onclick="guardarNuevoRegistroApuesta()">
+            Registrar datos
+          </button>
+        </div>
+
+        <div>
+          <button id="btnLimpiar" class="btn" style="background: #1e293b; color: white; border: 1px solid #94a3b8; padding: 7px 14px; border-radius: 4px; font-size: 0.75rem; cursor: pointer;" onclick="limpiarFormulario()">Limpiar</button>
+        </div>
+      </div>
+
+      <!-- CONTENEDOR PRINCIPAL -->
+      <div style="display: flex; flex-direction: column; gap: 5px;">
+        <!-- SECCIÓN 1: VALUE A -->
+        <div style="background: #ffffff; border: 1px solid #cbd5e1; padding: 8px; border-radius: 8px; margin-top: 5px;">
+          <h4 style="margin-top: 0; margin-bottom: 8px; font-size: 0.9rem; color: #1e293b; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
+            🅰️ Value Casa A
+            <button type="button" id="btnAbrirAutorelleno" class="btn btn-secondary" disabled onclick="abrirModalAutorelleno()">
+              <i class="bi bi-magic"></i> Auto-relleno Value A
+            </button>
+          </h4>
+
+          <div id="modalAutorelleno" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center;">
+            <div style="background: #1e293b; padding: 20px; border-radius: 12px; width: 90%; max-width: 600px; border: 1px solid #334155; color: white;">
+              <h3 style="margin-bottom: 15px; font-size: 1.1rem;"><i class="bi bi-clipboard-data"></i> Autorelleno - Pegar Datos (1 Value)</h3>
+              <p style="font-size: 0.85rem; color: #94a3b8; margin-bottom: 10px;">
+                Haz clic dentro del cuadro y pulsa <b>Ctrl + V</b> para pegar la fila copiada del escáner:
+              </p>
+              <textarea id="textoPegadoScanner" rows="5" placeholder="Pega aquí los datos..." style="width: 100%; background: #0f172a; color: white; border: 1px solid #334155; border-radius: 6px; padding: 10px; font-size: 0.9rem;"></textarea>
+              <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 15px;">
+                <button type="button" class="btn" style="background: #475569; color: white;" onclick="cerrarModalAutorelleno()">Cerrar</button>
+                <button type="button" class="btn btn-primary" onclick="trasladarAlFormulario()">Trasladar a formulario</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="modalAutorellenoB" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center;">
+            <div style="background: #1e293b; padding: 20px; border-radius: 12px; width: 90%; max-width: 600px; border: 1px solid #334155; color: white;">
+              <h3 style="margin-bottom: 15px; font-size: 1.1rem;"><i class="bi bi-clipboard-data"></i> Autorelleno - Pegar Datos (Value B)</h3>
+              <p style="font-size: 0.85rem; color: #94a3b8; margin-bottom: 10px;">
+                Haz clic dentro del cuadro y pulsa <b>Ctrl + V</b> para pegar la fila copiada del escáner para el Value B:
+              </p>
+              <textarea id="textoPegadoScannerB" rows="5" placeholder="Pega aquí los datos del Value B..." style="width: 100%; background: #0f172a; color: white; border: 1px solid #334155; border-radius: 6px; padding: 10px; font-size: 0.9rem;"></textarea>
+              <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 15px;">
+                <button type="button" class="btn" style="background: #475569; color: white;" onclick="cerrarModalAutorellenoB()">Cerrar</button>
+                <button type="button" class="btn btn-primary" onclick="trasladarAlFormularioB()">Trasladar a formulario</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="modalAutorellenoSure" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center;">
+            <div style="background: #1e293b; padding: 20px; border-radius: 12px; width: 90%; max-width: 600px; border: 1px solid #334155; color: white;">
+              <h3 style="margin-bottom: 15px; font-size: 1.1rem;"><i class="bi bi-clipboard-data"></i> Autorelleno - Pegar Datos (Sure)</h3>
+              <p style="font-size: 0.85rem; color: #94a3b8; margin-bottom: 10px;">
+                Haz clic dentro del cuadro y pulsa <b>Ctrl + V</b> para pegar la fila copiada del escáner para la Surebet:
+              </p>
+              <textarea id="textoPegadoScannerSure" rows="5" placeholder="Pega aquí los datos de la Surebet..." style="width: 100%; background: #0f172a; color: white; border: 1px solid #334155; border-radius: 6px; padding: 10px; font-size: 0.9rem;"></textarea>
+              <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 15px;">
+                <button type="button" class="btn" style="background: #475569; color: white;" onclick="cerrarModalAutorellenoSure()">Cerrar</button>
+                <button type="button" class="btn btn-primary" onclick="trasladarAlFormularioSure()">Trasladar a formulario</button>
+              </div>
+            </div>
+          </div>
+
+          <div style="background: #ffffff; border: 1px solid #cbd5e1; padding: 12px; border-radius: 8px;">
+            <div style="display: grid; grid-template-columns: 0.3fr 0.8fr 1.5fr 1fr 0.8fr; gap: 10px; margin-bottom: 8px; font-size: 0.8rem; font-weight: bold; color: #64748b;">
+              <div>Año</div>
+              <div>Fecha del Value</div>
+              <div>Evento Value</div>
+              <div>Value</div>
+              <div>Deporte Value</div>
+            </div>
+            <div style="display: grid; grid-template-columns: 0.3fr 0.8fr 1.5fr 1fr 0.8fr; gap: 10px; margin-bottom: 12px;">
+              <input type="text" id="inputAno1" disabled placeholder="Año" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.8rem; background: #e2e8f0; color: #0f172a;">
+              <input type="datetime-local" id="inputFecha1" disabled style="width: 100%; padding: 5px 4px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.75rem; background: #e2e8f0; color: #0f172a;">
+              <input type="text" id="evento1" disabled placeholder="Evento" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.8rem; background: #e2e8f0; color: #0f172a;">
+              <input type="text" id="mercado1" disabled placeholder="Value" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.8rem; background: #e2e8f0; color: #0f172a;">
+              <input type="text" id="Deporte1" disabled placeholder="Deporte" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.8rem; background: #e2e8f0; color: #0f172a;">
+            </div>
+
+            <div style="display: grid; grid-template-columns: 4fr 1fr; gap: 15px; align-items: center;">
+              <div style="display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 8px; background: #f1f5f9; padding: 10px; border-radius: 6px;">
+                <div>
+                  <label style="font-size: 0.7rem; color: #64748b; display: block;">Casa</label>
+                  <select id="casa1" disabled style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #e2e8f0; color: #0f172a; font-size: 0.75rem;">
+                    <option value="">Selecciona casa...</option>
+                  </select>
+                </div>
+                <div>
+                  <label style="font-size: 0.7rem; color: #64748b; display: block;">Q Value A</label>
+                  <input type="number" id="QvA" disabled step="any" style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #e2e8f0; color: #0f172a;">
+                </div>
+                <div>
+                  <label style="font-size: 0.7rem; color: #64748b; display: block;">Error (%)</label>
+                  <input type="text" id="EvA" disabled placeholder="ej. 5.5%" style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #e2e8f0; color: #0f172a;">
+                </div>
+                <div>
+                  <label style="font-size: 0.7rem; color: #64748b; display: block;">K (%)</label>
+                  <input type="text" id="KA" disabled readonly style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fef9c3; color: #0f172a; font-weight: bold;">
+                </div>
+              </div>
+              <div style="background: #f1f5f9; padding: 10px; border-radius: 6px; text-align: center;">
+                <label style="font-size: 0.7rem; color: #64748b; display: block;">Beneficio</label>
+                <input type="text" id="BVA" disabled readonly style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fef9c3; color: #0f172a; text-align: center; font-weight: bold;">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LÍNEA INTERMEDIA: COMBINADA -->
+        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; align-items: end; background: #f1f5f9; padding: 10px; border-radius: 6px; border: 1px solid #cbd5e1;">
+          <div>
+            <button id="btnDatosCombinada" class="btn" style="width: 100%; background: #e2e8f0; color: #475569; padding: 6px; border-radius: 6px; font-weight: bold; font-size: 0.85rem; cursor: pointer;">
+              Value 🅰️ x 🅱️
+            </button>
+          </div>
+          <div>
+            <input type="number" id="Q_combo" disabled step="any" placeholder="Ej. 3.50" style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fef9c3; color: #0f172a; font-size: 0.8rem;">
+          </div>
+          <div>
+            <input type="text" id="EV_combo" disabled placeholder="ej. 5.5%" style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fef9c3; color: #0f172a; font-size: 0.8rem;">
+          </div>
+          <div>
+            <input type="text" id="K_combo" disabled readonly style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fef9c3; color: #0f172a; font-weight: bold; font-size: 0.8rem;">
+          </div>
+          <div>
+            <input type="text" id="Beneficio_combo" disabled readonly style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fef9c3; color: #0f172a; text-align: center; font-weight: bold; font-size: 0.8rem;">
+          </div>
+        </div>
+
+        <!-- SECCIÓN 2: VALUE B -->
+        <div style="background: #ffffff; border: 1px solid #cbd5e1; padding: 8px; border-radius: 8px; margin-top: 5px;">
+          <h4 style="margin-top: 0; margin-bottom: 8px; font-size: 0.9rem; color: #1e293b; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
+            🅱️ Value Casa B
+            <button type="button" id="btnAbrirAutorellenoB" class="btn btn-secondary" disabled onclick="abrirModalAutorellenoB()">
+              <i class="bi bi-magic"></i> Auto-relleno Value B
+            </button>
+          </h4>
+
+          <div style="background: #ffffff; border: 1px solid #cbd5e1; padding: 12px; border-radius: 8px;">
+            <div style="display: grid; grid-template-columns: 4fr 1fr; gap: 15px; align-items: center; margin-bottom: 12px;">
+              <div style="display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 8px; background: #f1f5f9; padding: 10px; border-radius: 6px;">
+                <div>
+                  <label style="font-size: 0.75rem; color: #475569; display: block; margin-bottom: 3px; font-weight: 600;">Casa</label>
+                  <select id="casa2" disabled style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.8rem; background: #e2e8f0; color: #0f172a;">
+                    <option value="">Selecciona casa...</option>
+                  </select>
+                </div>
+                <div>
+                  <label style="font-size: 0.75rem; color: #475569; display: block; margin-bottom: 3px; font-weight: 600;">Q Value B</label>
+                  <input type="number" step="0.01" id="QvB" disabled placeholder="Ej. 2.10" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.8rem; background: #e2e8f0; color: #0f172a;">
+                </div>
+                <div>
+                  <label style="font-size: 0.75rem; color: #475569; display: block; margin-bottom: 3px; font-weight: 600;">Error (%)</label>
+                  <input type="text" id="EvB" disabled placeholder="ej. 5.5%" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.8rem; background: #e2e8f0; color: #0f172a;">
+                </div>
+                <div>
+                  <label style="font-size: 0.7rem; color: #64748b; display: block;">K (%)</label>
+                  <input type="text" id="KB" disabled readonly style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fef9c3; color: #0f172a; font-weight: bold;">
+                </div>
+              </div>
+              <div style="background: #f1f5f9; padding: 10px; border-radius: 6px; text-align: center;">
+                <label style="font-size: 0.75rem; color: #64748b; display: block;">Beneficio</label>
+                <input type="text" id="BVB" disabled readonly style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fef9c3; color: #0f172a; text-align: center; font-weight: bold;">
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 0.3fr 0.8fr 1.5fr 1fr 0.8fr; gap: 10px; margin-bottom: 8px; font-size: 0.8rem; font-weight: bold; color: #64748b;">
+              <div>Año</div>
+              <div>Fecha del Value</div>
+              <div>Evento Value</div>
+              <div>Value</div>
+              <div>Deporte Value</div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 0.3fr 0.8fr 1.5fr 1fr 0.8fr; gap: 10px;">
+              <input type="text" id="inputAno2" disabled placeholder="Año" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.8rem; background: #e2e8f0; color: #0f172a;">
+              <input type="datetime-local" id="inputFecha2" disabled style="width: 100%; padding: 5px 4px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.75rem; background: #e2e8f0; color: #0f172a;">
+              <input type="text" id="evento2" disabled placeholder="Evento" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.8rem; background: #e2e8f0; color: #0f172a;">
+              <input type="text" id="mercado2" disabled placeholder="Value" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.8rem; background: #e2e8f0; color: #0f172a;">
+              <input type="text" id="Deporte2" disabled placeholder="Deporte" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.8rem; background: #e2e8f0; color: #0f172a;">
+            </div>
+          </div>
+        </div>
+
+        <!-- SECCIÓN 3: SURE / HÍBRIDO -->
+        <div style="background: #ffffff; border: 1px solid #cbd5e1; padding: 8px; border-radius: 8px; margin-top: 5px;">
+          <h4 style="margin-top: 0; margin-bottom: 12px; font-size: 0.9rem; color: #1e293b; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
+            🎯 Configuración de Sure/Híbrido
+            <button type="button" id="btnAbrirAutorellenoSure" class="btn btn-secondary" onclick="abrirModalAutorellenoSure()">
+              <i class="bi bi-magic"></i> Auto-relleno Sure
+            </button>
+          </h4>
+
+          <div style="display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; align-items: end;">
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">🅰️ Casa A</label>
+              <select id="sureCasaA" disabled style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #e2e8f0; color: #0f172a; font-size: 0.75rem;">
+                <option value="">Selecciona casa...</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Q Sure A</label>
+              <input type="number" id="sureQA" disabled step="any" placeholder="Ej. 2.10" style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #e2e8f0; color: #0f172a; font-size: 0.75rem;">
+            </div>
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Error (%)</label>
+              <input type="text" id="sureErrorA" disabled placeholder="ej. 5.5%" style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #e2e8f0; color: #0f172a; font-size: 0.75rem;">
+            </div>
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Q comb.A</label>
+              <input type="number" id="sureQCombA" disabled step="any" style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fef9c3; color: #0f172a; font-size: 0.75rem;">
+            </div>
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">ROI (%)</label>
+              <input type="text" id="sureRoiA" disabled readonly style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fef9c3; color: #0f172a; font-size: 0.75rem; font-weight: bold;">
+            </div>
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Cantidad A</label>
+              <input type="number" id="sureCantA" disabled step="any" style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #e2e8f0; color: #0f172a; font-size: 0.75rem;">
+            </div>
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Beneficio A</label>
+              <input type="text" id="sureBeneficioA" disabled readonly style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fef9c3; color: #0f172a; text-align: center; font-weight: bold; font-size: 0.75rem;">
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 0.4fr 1.1fr 1.5fr 1.2fr 0.6fr 1fr; gap: 8px; margin-bottom: 10px; align-items: end;">
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Año</label>
+              <input type="text" id="sureAno" disabled placeholder="Año" style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #e2e8f0; color: #0f172a; font-size: 0.75rem;">
+            </div>
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Fecha del Sure</label>
+              <input type="datetime-local" id="sureFecha" disabled style="width: 100%; padding: 4px; border: 1px solid #cbd5e1; border-radius: 4px; background: #e2e8f0; color: #0f172a; font-size: 0.7rem;">
+            </div>
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Evento Sure</label>
+              <input type="text" id="sureEvento" disabled placeholder="Evento" style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #e2e8f0; color: #0f172a; font-size: 0.75rem;">
+            </div>
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Mercado</label>
+              <input type="text" id="sureMercado" disabled placeholder="Mercado" style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #e2e8f0; color: #0f172a; font-size: 0.75rem;">
+            </div>
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Manual</label>
+              <input type="checkbox" id="sureManual" disabled style="margin-top: 8px; transform: scale(1.1); cursor: pointer;">
+            </div>
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Deporte</label>
+              <input type="text" id="sureDeporte" disabled placeholder="Deporte" style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #e2e8f0; color: #0f172a; font-size: 0.75rem;">
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr 1fr 1fr; gap: 8px; align-items: end;">
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">🅱️ Casa B</label>
+              <select id="sureCasaB" disabled style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #e2e8f0; color: #0f172a; font-size: 0.75rem;">
+                <option value="">Selecciona casa...</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Q Sure B</label>
+              <input type="number" id="sureQB" disabled step="any" placeholder="Ej. 1.90" style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #e2e8f0; color: #0f172a; font-size: 0.75rem;">
+            </div>
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Error (%)</label>
+              <input type="text" id="sureErrorB" disabled placeholder="ej. 5.5%" style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #e2e8f0; color: #0f172a; font-size: 0.75rem;">
+            </div>
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Q comb.B</label>
+              <input type="number" id="sureQCombB" disabled step="any" style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fef9c3; color: #0f172a; font-size: 0.75rem;">
+            </div>
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">ROI (%)</label>
+              <input type="text" id="sureRoiB" disabled readonly style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fef9c3; color: #0f172a; font-size: 0.75rem; font-weight: bold;">
+            </div>
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Cantidad B</label>
+              <input type="number" id="sureCantB" disabled step="any" style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #e2e8f0; color: #0f172a; font-size: 0.75rem;">
+            </div>
+            <div>
+              <label style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Beneficio B</label>
+              <input type="text" id="sureBeneficioB" disabled readonly style="width: 100%; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fef9c3; color: #0f172a; text-align: center; font-weight: bold; font-size: 0.75rem;">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCRIPTS EXTERNOS -->
+  <script src="config.js"></script>
+  <script src="auth.js"></script>
+  <script src="usuarios.js"></script>
+  <script src="casas.js"></script>
+  <script src="transacciones.js"></script>
+  <script src="q_found_media.js"></script>
+  <script src="parseartextoapuestausuario.js"></script>
+  <script src="nueva_apuesta_texto.js"></script>
+  <script src="apuestas.js"></script>
+  <script src="nuevo_registro.js"></script>
+  <script src="app.js"></script>
+  <script src="dashboard_usuario.js"></script>
+  <script src="dashboard_admin.js"></script>
+  <script src="apuestas_cuota_naranja.js"></script>
+    <script>
+    (function engancharPestanas() {
+      const activarCargaApuestas = () => {
+        if (typeof poblarFiltrosCabecera === "function") poblarFiltrosCabecera();
+        if (typeof loadApuestas === "function") loadApuestas();
+      };
+
+      const activarCargaDashboard = () => {
+        if (typeof loadDashboard === "function") loadDashboard();
+        if (typeof loadDashboardTablaCentral === "function") loadDashboardTablaCentral();
+        if (typeof loadEvolucionTemporal === "function") loadEvolucionTemporal();
+      };
+
+      const btnApuestas = document.querySelector(".nav-item[onclick*='tab-apuestas']");
+      if (btnApuestas) {
+        btnApuestas.addEventListener("click", () => setTimeout(activarCargaApuestas, 0));
+      }
+
+      const btnDashboard = document.querySelector(".nav-item[onclick*='tab-dashboard']");
+      if (btnDashboard) {
+        btnDashboard.addEventListener("click", () => setTimeout(activarCargaDashboard, 0));
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        const tabApuestas = document.getElementById("tab-apuestas");
+        if (tabApuestas && tabApuestas.classList.contains("active")) {
+          activarCargaApuestas();
+        }
+        const tabDashboard = document.getElementById("tab-dashboard");
+        if (tabDashboard && tabDashboard.classList.contains("active")) {
+          setTimeout(activarCargaDashboard, 250);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
