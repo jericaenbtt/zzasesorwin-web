@@ -835,9 +835,8 @@
 
       const listaUsuario = Array.isArray(resApUsuario.data) ? resApUsuario.data : [];
       const apuestasUsuarioSinPropuesta = listaUsuario.filter(ap => !esApuestaDePropuesta(ap, mapaCasas));
-      const apuestasResueltasSinQPerdida = apuestasUsuarioSinPropuesta.filter(
-        r => !esApuestaEnCurso(r) && !esCasaQPerdida(r, mapaCasas)
-      );
+      const apuestasSinQPerdida = apuestasUsuarioSinPropuesta.filter(r => !esCasaQPerdida(r, mapaCasas));
+      const apuestasResueltasSinQPerdida = apuestasSinQPerdida.filter(r => !esApuestaEnCurso(r));
 
       const apuestasSoloPropuesta = apuestasPropuestaCrudas.filter(ap =>
         esPropuestaPublicadaOn(ap, mapaCasas)
@@ -849,8 +848,8 @@
       const capitalResuelto = apuestasResueltasSinQPerdida
         .reduce((acc, r) => acc + (parseFloat(r.cantidad) || 0), 0);
 
-      const registrosPendientes = apuestasUsuarioSinPropuesta.filter(r => esApuestaEnCurso(r)).length;
-      const registrosResueltos = apuestasUsuarioSinPropuesta.filter(r => !esApuestaEnCurso(r)).length;
+      const registrosPendientes = apuestasSinQPerdida.filter(r => esApuestaEnCurso(r)).length;
+      const registrosResueltos = apuestasSinQPerdida.filter(r => !esApuestaEnCurso(r)).length;
 
       const elBen = document.getElementById('totBeneficio');
       const elVol = document.getElementById('totVolumen');
