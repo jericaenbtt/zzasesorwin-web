@@ -31,6 +31,18 @@
       .replace(/'/g, '&#39;');
   }
 
+  function normalizarNombreCasa(nombre) {
+    return String(nombre || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+
+  function esNombreCasaPropuesta(nombre) {
+    return normalizarNombreCasa(nombre) === 'propuesta';
+  }
+
+  function esNombreCasaQPerdida(nombre) {
+    return normalizarNombreCasa(nombre) === 'q perdida';
+  }
+
   function asegurarEstilosMovilUsuario() {
     if (esRolAdmin()) return;
     if (document.getElementById('estilosMovilDashboardUsuario')) return;
@@ -46,10 +58,6 @@
           flex: 1 1 0 !important;
           padding: 4px 5px !important;
           font-size: 0.7rem !important;
-        }
-
-        body:not(.es-admin) #dashFiltroDesde {
-          closest,
         }
       }
     `;
@@ -170,6 +178,14 @@
     return !res || res === 'SIN RESULTADO' || res === '--';
   }
 
+  function obtenerAporteBeneficioASaldo(apuesta, beneficioCalc) {
+    const ben = Number.isFinite(beneficioCalc) ? beneficioCalc : (parseFloat(apuesta?.beneficio) || 0);
+    if (esFreeBetRegistro(apuesta)) {
+      return ben > 0 ? ben : 0;
+    }
+    return ben;
+  }
+
   function actualizarEtiquetaTarjeta(elValor, textoObjetivo, textosAnteriores) {
     if (!elValor) return;
     const tarjeta = elValor.closest('.card, .kpi-card, .metric-card, .stat-card') || elValor.parentElement;
@@ -237,15 +253,22 @@
     return document.getElementById('totPendientes');
   }
 
-  function esCasaPropuesta(apuesta, mapaCasas) {
-    const nombreCasa = (
-      apuesta.casa_nombre ||
-      apuesta.casa ||
-      (apuesta.casa_id != null && mapaCasas[String(apuesta.casa_id)] && mapaCasas[String(apuesta.casa_id)].nombre) ||
-      ''
-    ).toString().trim().toLowerCase();
+  function obtenerNombreCasaDeApuesta(apuesta, mapaCasas) {
+    if (!apuesta) return '';
+    if (apuesta.casa_nombre) return String(apuesta.casa_nombre);
+    if (apuesta.casa) return String(apuesta.casa);
+    if (apuesta.casa_id != null && mapaCasas && mapaCasas[String(apuesta.casa_id)]) {
+      return String(mapaCasas[String(apuesta.casa_id)].nombre || '');
+    }
+    return '';
+  }
 
-    return nombreCasa === 'propuesta';
+  function esCasaPropuesta(apuesta, mapaCasas) {
+    return esNombreCasaPropuesta(obtenerNombreCasaDeApuesta(apuesta, mapaCasas));
+  }
+
+  function esCasaQPerdida(apuesta, mapaCasas) {
+    return esNombreCasaQPerdida(obtenerNombreCasaDeApuesta(apuesta, mapaCasas));
   }
 
   function tieneOnActivado(apuesta) {
@@ -272,23 +295,98 @@
   }
 
   function obtenerCuotaEfectivaPropuestaUsuario(apuesta) {
-    const qFound = parseFloat(apuesta.q_found);
+    const qMedia = parseFloat(apuesta?.q_media);
+    if (!isNaN(qMedia) && qMedia > 0) return qMedia;
+    const qFound = parseFloat(apuesta?.q_found);
     if (!isNaN(qFound) && qFound > 0) return qFound;
-    return parseFloat(apuesta.cuota) || 0;
+    return parseFloat(apuesta?.cuota) || 0;
   }
 
   function calcularBeneficioPropuestaUsuario(apuesta) {
     const cuotaEf = obtenerCuotaEfectivaPropuestaUsuario(apuesta);
-    const I = parseFloat(apuesta.cantidad) || 0;
+    const I = parseFloat(apuesta?.cantidad) || 0;
     const G = cuotaEf;
-    const L = (apuesta.resultado || '').trim().toUpperCase();
-    if (!L || G <= 0) return parseFloat(apuesta.beneficio) || 0;
+    const L = (apuesta?.resultado || '').trim().toUpperCase();
+    if (!L || G <= 0) return parseFloat(apuesta?.beneficio) || 0;
     if (L === 'HL') return -I / 2;
     if (L === 'HW') return (I * (G - 1)) / 2;
     if (L === 'DRAW') return 0;
     if (L === 'OK') return I * (G - 1);
     if (L === 'KO') return -I;
-    return parseFloat(apuesta.beneficio) || 0;
+    return parseFloat(apuesta?.beneficio) || 0;
+  }
+
+  function claveEventoConcatenado(row) {
+    const f = row?.fecha ? String(row.fecha).trim().slice(0, 16).toLowerCase() : '';
+    const e = String(row?.evento || '').trim().toLowerCase().replace(/[–—−]/g, '-').replace(/\s+/g, ' ');
+    const m = String(row?.mercado || '').trim().toLowerCase().replace(/[–—−]/g, '-').replace(/\s+/g, ' ');
+    return `${f}||${e}||${m}`;
+  }
+
+  function buscarOrigenAdminParaApuesta(apuestaUsuario, propuestasAdmin) {
+    if (!apuestaUsuario || !Array.isArray(propuestasAdmin) || propuestasAdmin.length === 0) return null;
+    const claveUsr = claveEventoConcatenado(apuestaUsuario);
+    let match = propuestasAdmin.find(p => claveEventoConcatenado(p) === claveUsr);
+    if (!match) {
+      match = propuestasAdmin.find(
+        p => p.evento === apuestaUsuario.evento && p.mercado === apuestaUsuario.mercado
+      );
+    }
+    return match || null;
+  }
+
+  function calcularMetricasQPerdida(apuestasUsuario, propuestasAdmin, mapaCasas) {
+    const filasQPerdida = (apuestasUsuario || []).filter(ap => esCasaQPerdida(ap, mapaCasas));
+    let volumen = 0;
+    let beneficio = 0;
+    let saldo = 0;
+    let enJuego = 0;
+
+    filasQPerdida.forEach(apUsr => {
+      const origen = buscarOrigenAdminParaApuesta(apUsr, propuestasAdmin);
+      const fuente = origen || apUsr;
+      const cantAdmin = parseFloat(fuente.cantidad) || 0;
+      const resAdmin = String(fuente.resultado ?? '').trim().toUpperCase();
+      const cuotaAdmin = obtenerCuotaEfectivaPropuestaUsuario(fuente);
+      const tipoAdmin = String(fuente.tipo || '').trim().toLowerCase();
+
+      volumen += cantAdmin;
+
+      let benFila = 0;
+      if (!resAdmin || resAdmin === 'SIN RESULTADO' || resAdmin === '--') {
+        benFila = 0;
+        // Igual que Propuesta: no suma dinero real en juego del usuario
+      } else {
+        if (tipoAdmin === 'sure fb' && (resAdmin === 'DRAW' || resAdmin === 'KO' || resAdmin === 'HL')) {
+          benFila = 0;
+        } else if (resAdmin === 'HL') {
+          benFila = -cantAdmin / 2;
+        } else if (resAdmin === 'HW') {
+          benFila = (cantAdmin * (cuotaAdmin - 1)) / 2;
+        } else if (resAdmin === 'DRAW') {
+          benFila = 0;
+        } else if (resAdmin === 'OK') {
+          benFila = cantAdmin * (cuotaAdmin - 1);
+        } else if (resAdmin === 'KO') {
+          benFila = -cantAdmin;
+        } else {
+          benFila = parseFloat(fuente.beneficio) || 0;
+        }
+      }
+
+      beneficio += benFila;
+      saldo += benFila;
+    });
+
+    const pctBeneficio = volumen > 0 ? (beneficio / volumen) * 100 : 0;
+    return {
+      nombre: 'Q perdida',
+      saldo,
+      enJuego,
+      volumen,
+      beneficio,
+      pctBeneficio
+    };
   }
 
   function construirHtmlResumenMensual(filas, tituloBloque, idPrefijo) {
@@ -445,7 +543,7 @@
     cargarDatosDashboardUsuario();
   };
 
-  function renderizarTablaCentralUsuario(apuestasUsuario, casasUsuario, transaccionesUsuario) {
+  function renderizarTablaCentralUsuario(apuestasUsuario, casasUsuario, transaccionesUsuario, propuestasAdmin, mapaCasas) {
     const contenedor = document.getElementById('tablaCasasRendimiento');
     if (!contenedor) return;
 
@@ -453,9 +551,10 @@
     const perfil = obtenerPerfilActivo();
     const perfilId = perfil && perfil.id ? perfil.id : 'default';
 
-    const casasFiltradas = (casasUsuario || []).filter(
-      c => !c.es_ficticia_admin && (c.nombre || '').trim().toLowerCase() !== 'propuesta'
-    );
+    const casasFiltradas = (casasUsuario || []).filter(c => {
+      const nom = normalizarNombreCasa(c.nombre);
+      return !c.es_ficticia_admin && nom !== 'propuesta' && nom !== 'q perdida';
+    });
 
     const grupos = new Map();
     casasFiltradas.forEach(c => {
@@ -463,6 +562,7 @@
     });
 
     (apuestasUsuario || []).forEach(ap => {
+      if (esCasaQPerdida(ap, mapaCasas)) return;
       const key = ap.casa_id != null ? String(ap.casa_id) : '__sin_casa__';
       if (!grupos.has(key)) {
         const nombreFallback = key === '__sin_casa__' ? '(Sin casa asociada)' : `Casa #${key}`;
@@ -472,10 +572,10 @@
     });
 
     (transaccionesUsuario || []).forEach(tr => {
-      const nombreTr = (tr.casa || '').trim().toLowerCase();
-      if (!nombreTr || nombreTr === 'propuesta') return;
+      const nombreTr = normalizarNombreCasa(tr.casa);
+      if (!nombreTr || nombreTr === 'propuesta' || nombreTr === 'q perdida') return;
       for (const [, g] of grupos.entries()) {
-        if ((g.nombre || '').trim().toLowerCase() === nombreTr) {
+        if (normalizarNombreCasa(g.nombre) === nombreTr) {
           g.transacciones.push(tr);
           break;
         }
@@ -488,6 +588,10 @@
 
       const sumTrans = g.transacciones.reduce((acc, t) => acc + (parseFloat(t.importe) || 0), 0);
       const benCasa = g.apuestas.reduce((acc, a) => acc + (parseFloat(a.beneficio) || 0), 0);
+      const aporteSaldoApuestas = g.apuestas.reduce(
+        (acc, a) => acc + obtenerAporteBeneficioASaldo(a, parseFloat(a.beneficio) || 0),
+        0
+      );
       const enJuego = g.apuestas
         .filter(a => esApuestaEnCurso(a))
         .reduce((acc, a) => acc + obtenerCantidadEnJuego(a), 0);
@@ -495,7 +599,7 @@
         .filter(a => esApuestaEnCurso(a) && (a.tipo || '').trim().toLowerCase() !== 'sure fb')
         .reduce((acc, a) => acc + obtenerCantidadEnJuego(a), 0);
 
-      const saldoCasa = (sumTrans + benCasa) - enJuegoSaldo;
+      const saldoCasa = (sumTrans + aporteSaldoApuestas) - enJuegoSaldo;
       const volCasa = g.apuestas.reduce((acc, a) => acc + (parseFloat(a.cantidad) || 0), 0);
       const pctCasa = volCasa > 0 ? (benCasa / volCasa) * 100 : 0;
 
@@ -580,13 +684,27 @@
     }
 
     const totPct = totVolumen > 0 ? (totBeneficio / totVolumen) * 100 : 0;
+    const qPerdida = calcularMetricasQPerdida(apuestasUsuario, propuestasAdmin, mapaCasas);
+
+    const filaQPerdidaHtml = `
+      <tr data-casa-key="__q_perdida__" style="background: #fef3c7; color: #1f2937; border-top: 2px solid #d97706;">
+        <td style="position: sticky; left: 0; background: #fde68a; font-weight: bold; z-index: 20; color: #78350f; ${esMovil ? 'max-width: 78px; width: 78px; padding: 6px 5px; font-size: clamp(0.64rem, 2.2vw, 0.74rem);' : ''}">
+          <span title="Q perdida" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block;">${escaparHtml(qPerdida.nombre)}</span>
+        </td>
+        <td style="${estiloCeldaDato} font-weight: bold; color: ${qPerdida.saldo >= 0 ? '#15803d' : '#b91c1c'};">${qPerdida.saldo.toFixed(0)} €</td>
+        <td style="${estiloCeldaDato} font-weight: 600;">${qPerdida.enJuego.toFixed(0)} €</td>
+        <td style="${estiloCeldaDato} background: rgba(245, 158, 11, 0.16); font-weight: 600; color: #1f2937;">${qPerdida.volumen.toFixed(0)} €</td>
+        <td style="${estiloCeldaDato} background: rgba(245, 158, 11, 0.16); font-weight: bold; color: ${qPerdida.beneficio >= 0 ? '#15803d' : '#b91c1c'};">${qPerdida.beneficio.toFixed(0)} €</td>
+        <td style="${estiloCeldaDato} background: rgba(245, 158, 11, 0.16); font-weight: 600; color: #1f2937;">${qPerdida.pctBeneficio.toFixed(1)}%</td>
+      </tr>
+    `;
 
     contenedor.innerHTML = `
       <div class="card" style="margin-top: 20px; overflow-x: auto; background: #fffbeb; color: #1f2937; border: 1px solid #fde68a; padding: ${esMovil ? '10px 8px' : ''};">
         <h3 style="margin-bottom: 12px; font-size: ${esMovil ? '0.82rem' : '0.9rem'}; color: #1f2937;">
           Análisis por casa de apuestas
         </h3>
-        <div class="table-container" style="max-height: 500px; overflow-y: auto; position: relative;">
+        <div class="table-container" style="max-height: 540px; overflow-y: auto; position: relative;">
           <table style="font-size: ${esMovil ? 'clamp(0.64rem, 2.2vw, 0.74rem)' : '0.75rem'}; white-space: nowrap; border-collapse: separate; border-spacing: 0; width: 100%;">
             <thead>
               <tr>
@@ -598,17 +716,18 @@
                 <th style="position: sticky; top: 0; background: #99f6e4; color: #134e4a; z-index: 15; ${esMovil ? 'padding: 6px 5px;' : ''}">%Beneficio</th>
               </tr>
             </thead>
-            <tbody>${filasHtml}</tbody>
-            <tfoot>
-              <tr>
-                <td style="position: sticky; left: 0; bottom: 0; z-index: 25; background: #facc15; font-weight: bold; color: #1f2937; border-top: 2px solid #ca8a04; ${esMovil ? 'max-width: 78px; width: 78px; padding: 6px 5px;' : ''}">TOTALES</td>
-                <td style="position: sticky; bottom: 0; z-index: 8; background: #fde047; font-weight: bold; color: ${totSaldo >= 0 ? '#15803d' : '#b91c1c'}; border-top: 2px solid #ca8a04; ${esMovil ? 'padding: 6px 5px;' : ''}">${totSaldo.toFixed(0)} €</td>
-                <td style="position: sticky; bottom: 0; z-index: 8; background: #fde047; font-weight: bold; color: #1f2937; border-top: 2px solid #ca8a04; ${esMovil ? 'padding: 6px 5px;' : ''}">${totEnJuego.toFixed(0)} €</td>
-                <td style="position: sticky; bottom: 0; z-index: 8; background: #a7f3d0; font-weight: bold; color: #1f2937; border-top: 2px solid #ca8a04; ${esMovil ? 'padding: 6px 5px;' : ''}">${totVolumen.toFixed(0)} €</td>
-                <td style="position: sticky; bottom: 0; z-index: 8; background: #a7f3d0; font-weight: bold; color: ${totBeneficio >= 0 ? '#15803d' : '#b91c1c'}; border-top: 2px solid #ca8a04; ${esMovil ? 'padding: 6px 5px;' : ''}">${totBeneficio.toFixed(0)} €</td>
-                <td style="position: sticky; bottom: 0; z-index: 8; background: #a7f3d0; font-weight: bold; color: #1f2937; border-top: 2px solid #ca8a04; ${esMovil ? 'padding: 6px 5px;' : ''}">${totPct.toFixed(1)}%</td>
+            <tbody>
+              ${filasHtml}
+              <tr style="background: #facc15; font-weight: bold; color: #1f2937; border-top: 2px solid #ca8a04;">
+                <td style="position: sticky; left: 0; z-index: 22; background: #facc15; font-weight: bold; color: #1f2937; ${esMovil ? 'max-width: 78px; width: 78px; padding: 6px 5px;' : ''}">TOTALES</td>
+                <td style="background: #fde047; font-weight: bold; color: ${totSaldo >= 0 ? '#15803d' : '#b91c1c'}; ${esMovil ? 'padding: 6px 5px;' : ''}">${totSaldo.toFixed(0)} €</td>
+                <td style="background: #fde047; font-weight: bold; color: #1f2937; ${esMovil ? 'padding: 6px 5px;' : ''}">${totEnJuego.toFixed(0)} €</td>
+                <td style="background: #a7f3d0; font-weight: bold; color: #1f2937; ${esMovil ? 'padding: 6px 5px;' : ''}">${totVolumen.toFixed(0)} €</td>
+                <td style="background: #a7f3d0; font-weight: bold; color: ${totBeneficio >= 0 ? '#15803d' : '#b91c1c'}; ${esMovil ? 'padding: 6px 5px;' : ''}">${totBeneficio.toFixed(0)} €</td>
+                <td style="background: #a7f3d0; font-weight: bold; color: #1f2937; ${esMovil ? 'padding: 6px 5px;' : ''}">${totPct.toFixed(1)}%</td>
               </tr>
-            </tfoot>
+              ${filaQPerdidaHtml}
+            </tbody>
           </table>
         </div>
       </div>
@@ -696,11 +815,11 @@
       );
 
       const totBeneficio = apuestasUsuarioSinPropuesta.reduce((acc, r) => acc + (parseFloat(r.beneficio) || 0), 0);
-      const totCantidad = apuestasUsuarioSinPropuesta.reduce((acc, r) => acc + (parseFloat(r.cantidad) || 0), 0);
-      const totEnCurso = apuestasUsuarioSinPropuesta
-        .filter(r => esApuestaEnCurso(r))
-        .reduce((acc, r) => acc + obtenerCantidadEnJuego(r), 0);
-      const capitalResuelto = totCantidad - totEnCurso;
+
+      // Capital resuelto = suma de cantidad SOLO de apuestas resueltas (excluyendo pendientes)
+      const capitalResuelto = apuestasUsuarioSinPropuesta
+        .filter(r => !esApuestaEnCurso(r))
+        .reduce((acc, r) => acc + (parseFloat(r.cantidad) || 0), 0);
 
       const registrosPendientes = apuestasUsuarioSinPropuesta.filter(r => esApuestaEnCurso(r)).length;
       const registrosResueltos = apuestasUsuarioSinPropuesta.filter(r => !esApuestaEnCurso(r)).length;
@@ -727,7 +846,13 @@
         elPend.textContent = String(registrosPendientes);
       }
 
-      renderizarTablaCentralUsuario(apuestasUsuarioSinPropuesta, casasUsuario, transaccionesUsuario);
+      renderizarTablaCentralUsuario(
+        apuestasUsuarioSinPropuesta,
+        casasUsuario,
+        transaccionesUsuario,
+        apuestasSoloPropuesta,
+        mapaCasas
+      );
 
       const sidebar = document.getElementById('sidebar-historico');
       if (sidebar) {
