@@ -506,12 +506,11 @@ function calcularBeneficioEfectivoFilaUsuario(row) {
   const regUsuario = row.registroUsuario || row;
   if (esApuestaCasaQPerdida(regUsuario)) {
     const origen = buscarOrigenAdminParaFila(row);
-    const fuente = origen || regUsuario;
-    const cantAdmin = parseFloat(fuente.cantidad) || 0;
-    const resAdmin = fuente.resultado || '';
-    const cuotaAdmin = obtenerCuotaEfectivaQPerdida(origen, row);
-    const tipoAdmin = fuente.tipo || row.tipo || '';
-    return calcularBeneficio(resAdmin, cantAdmin, cuotaAdmin, tipoAdmin);
+    const cantFila = parseFloat(regUsuario.cantidad ?? row.cantidad) || 0;
+    const resFila = regUsuario.resultado ?? row.resultado ?? '';
+    const cuotaQPerdida = obtenerCuotaEfectivaQPerdida(origen, row);
+    const tipoFila = regUsuario.tipo ?? origen?.tipo ?? row.tipo ?? '';
+    return calcularBeneficio(resFila, cantFila, cuotaQPerdida, tipoFila);
   }
 
   const esConc = Boolean(row.esConcatenadaPropuesta);
@@ -1270,12 +1269,12 @@ function construirFilasConcatenadasUsuario(propiasData, propuestasData, perfilId
     const esQPerdidaReg = regUsuario ? esApuestaCasaQPerdida(regUsuario) : false;
     const freebetUser = !esQPerdidaReg && regUsuario ? obtenerEstadoFreeBetFila(regUsuario) : false;
     const cantEnJuegoUser = esQPerdidaReg ? 0 : (freebetUser ? 0 : (regUsuario && regUsuario.cantidad ? (parseFloat(regUsuario.cantidad) || 0) : 0));
-    const benUserCalculado = esQPerdidaReg
+    const benUserCalculado = esQPerdidaReg && regUsuario
       ? calcularBeneficio(
-          propAdmin.resultado,
-          propAdmin.cantidad,
-          obtenerCuotaEfectivaQPerdida(propAdmin, propAdmin),
-          propAdmin.tipo
+          regUsuario.resultado,
+          regUsuario.cantidad,
+          obtenerCuotaEfectivaQPerdida(propAdmin, regUsuario),
+          regUsuario.tipo || propAdmin.tipo
         )
       : (regUsuario ? regUsuario.beneficio : 0);
 
@@ -1294,10 +1293,10 @@ function construirFilasConcatenadasUsuario(propiasData, propuestasData, perfilId
       cuota: propAdmin.cuota,
       q_found: regUsuario ? regUsuario.q_found : null,
       q_media: propAdmin.q_found,
-      cantidad: esQPerdidaReg ? propAdmin.cantidad : (regUsuario ? regUsuario.cantidad : null),
+      cantidad: regUsuario ? regUsuario.cantidad : null,
       es_freebet: freebetUser,
       en_juego: cantEnJuegoUser,
-      resultado: esQPerdidaReg ? propAdmin.resultado : (regUsuario ? regUsuario.resultado : null),
+      resultado: regUsuario ? regUsuario.resultado : null,
       beneficio: benUserCalculado,
       libre: regUsuario ? regUsuario.libre : '',
       fecha_click: propAdmin.fecha_click,
@@ -1314,17 +1313,15 @@ function construirFilasConcatenadasUsuario(propiasData, propuestasData, perfilId
       const cantEnJuegoReg = esQPerdidaReg ? 0 : (freebetReg ? 0 : (reg.cantidad ? (parseFloat(reg.cantidad) || 0) : 0));
       const benRegCalculado = esQPerdidaReg
         ? calcularBeneficio(
-            origenMatch?.resultado ?? reg.resultado,
-            origenMatch?.cantidad ?? reg.cantidad,
+            reg.resultado,
+            reg.cantidad,
             obtenerCuotaEfectivaQPerdida(origenMatch, reg),
-            origenMatch?.tipo ?? reg.tipo
+            reg.tipo || origenMatch?.tipo
           )
         : reg.beneficio;
 
       filasConcatenadas.push({
         ...reg,
-        cantidad: esQPerdidaReg && origenMatch ? origenMatch.cantidad : reg.cantidad,
-        resultado: esQPerdidaReg && origenMatch ? origenMatch.resultado : reg.resultado,
         beneficio: benRegCalculado,
         es_freebet: freebetReg,
         en_juego: cantEnJuegoReg,
@@ -1729,27 +1726,21 @@ async function loadApuestas() {
       const cuotaMinimaValor = origenAdmin.cuota !== null && origenAdmin.cuota !== undefined ? origenAdmin.cuota : '';
       const qMediaValor = origenAdmin.q_found !== null && origenAdmin.q_found !== undefined ? origenAdmin.q_found : '';
 
-      const resAdminTexto = esConc || esQPerdidaActual ? (origenAdmin.resultado || '--') : '--';
+      const resAdminTexto = esConc ? (origenAdmin.resultado || '--') : '--';
       const cuotaBloqueNaranja = obtenerCuotaBloqueNaranja(origenAdmin, row);
-      const beneAdminNum = esConc || esQPerdidaActual
+      const beneAdminNum = esConc
         ? calcularBeneficio(origenAdmin.resultado, origenAdmin.cantidad, cuotaBloqueNaranja, origenAdmin.tipo)
         : 0;
 
       const qFoundUserValor = regUsuario && regUsuario.q_found !== null && regUsuario.q_found !== undefined ? regUsuario.q_found : '';
-      const cantidadUserValor = esQPerdidaActual
-        ? (origenAdmin.cantidad !== null && origenAdmin.cantidad !== undefined ? origenAdmin.cantidad : '')
-        : (regUsuario && regUsuario.cantidad !== null && regUsuario.cantidad !== undefined ? regUsuario.cantidad : '');
-      const resUserValor = esQPerdidaActual
-        ? (origenAdmin.resultado || '')
-        : (regUsuario ? (regUsuario.resultado || '') : '');
+      const cantidadUserValor = regUsuario && regUsuario.cantidad !== null && regUsuario.cantidad !== undefined ? regUsuario.cantidad : '';
+      const resUserValor = regUsuario ? (regUsuario.resultado || '') : '';
       const cuotaCalculoUser = esQPerdidaActual
         ? obtenerCuotaEfectivaQPerdida(origenAdmin, row)
         : (qFoundUserValor !== '' ? qFoundUserValor : cuotaMinimaValor);
-      const beneUserNum = esQPerdidaActual
+      const beneUserNum = regUsuario
         ? calcularBeneficio(resUserValor, cantidadUserValor, cuotaCalculoUser, origenAdmin.tipo)
-        : (regUsuario
-            ? calcularBeneficio(resUserValor, cantidadUserValor, cuotaCalculoUser, origenAdmin.tipo)
-            : 0);
+        : 0;
       const libreUserTexto = regUsuario ? (regUsuario.libre || '') : '';
       const freebetChecked = !esQPerdidaActual && regUsuario ? obtenerEstadoFreeBetFila(regUsuario) : false;
 
@@ -1871,20 +1862,16 @@ function recalcularBeneficioConcatenado(filaId) {
   const casaSelVal = document.getElementById(`casa_${idStr}`)?.value || '';
   const esQPerdidaSel = esCasaIdQPerdida(casaSelVal);
 
-  let calc = 0;
-  if (esQPerdidaSel && origen) {
-    const cantAdmin = parseFloat(origen.cantidad) || 0;
-    const resAdmin = origen.resultado || '';
-    const cuotaAdmin = obtenerCuotaEfectivaQPerdida(origen, filaLista);
-    calc = calcularBeneficio(resAdmin, cantAdmin, cuotaAdmin, tipo);
-  } else {
-    const cuotaBase = origen?.cuota || filaLista?.cuota || 0;
-    const qFoundVal = document.getElementById(`q_found_${idStr}`)?.value;
-    const cantVal = document.getElementById(`cant_${idStr}`)?.value;
-    const resVal = document.getElementById(`res_${idStr}`)?.value;
-    const cuotaUsar = qFoundVal !== undefined && qFoundVal !== '' ? parseFloat(String(qFoundVal).replace(',', '.')) : cuotaBase;
-    calc = calcularBeneficio(resVal, cantVal, cuotaUsar, tipo);
-  }
+  const cuotaBase = origen?.cuota || filaLista?.cuota || 0;
+  const qFoundVal = document.getElementById(`q_found_${idStr}`)?.value;
+  const cantVal = document.getElementById(`cant_${idStr}`)?.value;
+  const resVal = document.getElementById(`res_${idStr}`)?.value;
+
+  const cuotaUsar = esQPerdidaSel
+    ? obtenerCuotaEfectivaQPerdida(origen, filaLista)
+    : (qFoundVal !== undefined && qFoundVal !== '' ? parseFloat(String(qFoundVal).replace(',', '.')) : cuotaBase);
+
+  const calc = calcularBeneficio(resVal, cantVal, cuotaUsar, tipo);
 
   const beneEl = document.getElementById(`bene_${idStr}`);
   if (beneEl) {
@@ -2019,10 +2006,8 @@ async function guardarApuesta(id) {
     const freebetChecked = esQPerdidaElegida ? false : Boolean(document.getElementById(`freebet_${idStr}`)?.checked);
 
     const qFoundNum = qFoundRaw !== undefined && qFoundRaw !== '' ? parseFloat(String(qFoundRaw).replace(',', '.')) : null;
-    const cantNum = esQPerdidaElegida
-      ? (parseFloat(origen.cantidad) || 0)
-      : (cantRaw !== undefined && cantRaw !== '' ? parseFloat(String(cantRaw).replace(',', '.')) : 0);
-    const resFinal = esQPerdidaElegida ? (origen.resultado || null) : (resRaw || null);
+    const cantNum = cantRaw !== undefined && cantRaw !== '' ? parseFloat(String(cantRaw).replace(',', '.')) : 0;
+    const resFinal = resRaw || null;
     const cuotaCalc = esQPerdidaElegida
       ? obtenerCuotaEfectivaQPerdida(origen, conc)
       : (qFoundNum !== null && Number.isFinite(qFoundNum) ? qFoundNum : (parseFloat(origen.cuota) || 0));
@@ -2177,13 +2162,9 @@ async function guardarApuesta(id) {
     }
   }
 
-  const cantidadFinalNum = esQPerdidaElegida && origenQPerdida
-    ? (parseFloat(origenQPerdida.cantidad) || 0)
-    : (cantidad !== undefined && cantidad !== '' ? parseFloat(String(cantidad).replace(',', '.')) : 0);
-  const resultadoFinalStr = esQPerdidaElegida && origenQPerdida
-    ? (origenQPerdida.resultado || null)
-    : (resultado || null);
-  const cuotaCalculo = esQPerdidaElegida && origenQPerdida
+  const cantidadFinalNum = cantidad !== undefined && cantidad !== '' ? parseFloat(String(cantidad).replace(',', '.')) : 0;
+  const resultadoFinalStr = resultado || null;
+  const cuotaCalculo = esQPerdidaElegida
     ? obtenerCuotaEfectivaQPerdida(origenQPerdida, filaOriginal)
     : (!esAdmin && q_found !== undefined && q_found !== '' ? q_found : cuota);
   const beneficio = calcularBeneficio(resultadoFinalStr, cantidadFinalNum, cuotaCalculo, tipoApuesta);
