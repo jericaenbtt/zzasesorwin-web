@@ -807,12 +807,14 @@ function asegurarBarraFiltrosAdminApuestas() {
       </div>
 
       <button type="button" class="btn" style="background: #334155; color: #f8fafc; padding: 5px 10px; font-size: 0.74rem; border-radius: 6px; font-weight: 600;" onclick="limpiarFiltrosApuestasAdmin()">
-        Limpiar filtros
+        Limpiar
       </button>
     `;
 
     contenedorTabla.parentElement.insertBefore(barra, contenedorTabla);
   } else {
+    const btnLimpiar = barra.querySelector('button[onclick*="limpiarFiltrosApuestasAdmin"]');
+    if (btnLimpiar) btnLimpiar.textContent = 'Limpiar';
     barra.style.display = 'flex';
   }
 
@@ -1452,14 +1454,11 @@ async function loadApuestas() {
       return;
     }
 
-    const hoyStr = new Date().toISOString().split('T')[0];
-    const ayerObj = new Date();
-    ayerObj.setDate(ayerObj.getDate() - 1);
-    const ayerStr = ayerObj.toISOString().split('T')[0];
     const movil = esMovilApuestas();
 
     tbody.innerHTML = data.map((row, idxFila) => {
       if (esAdmin) {
+        const filaIdStr = String(row.id);
         const beneficioCalculado = calcularBeneficio(row.resultado, row.cantidad, row.cuota, row.tipo);
         const fechaVisual = formatearFechaHora(row.fecha);
         const fechaClickVisual = formatearFechaHora(row.fecha_click);
@@ -1473,30 +1472,27 @@ async function loadApuestas() {
         const cantidadValor = row.cantidad !== null && row.cantidad !== undefined ? row.cantidad : '';
         const resultadoValor = row.resultado || '';
 
-        const fechaApuestaStr = row.fecha ? row.fecha.slice(0, 10) : '';
-        const sinResultado = !row.resultado || row.resultado.trim() === '';
+        detallesRegistroUsuarioMap[filaIdStr] = {
+          evento: eventoTexto,
+          liga: ligaTexto,
+          mercado: mercadoTexto,
+          qMinima: cuotaValor !== '' ? String(cuotaValor) : '',
+          libre: libreTexto
+        };
 
         const esFilaPar = idxFila % 2 === 1;
-        let estiloFondoFila = esFilaPar
-          ? 'background-color: rgba(14, 165, 233, 0.08);'
-          : 'background-color: rgba(255, 255, 255, 0.02);';
-
-        if (fechaApuestaStr === hoyStr && sinResultado) {
-          estiloFondoFila = 'background-color: rgba(236, 72, 153, 0.22);';
-        } else if (fechaApuestaStr === hoyStr) {
-          estiloFondoFila = 'background-color: rgba(16, 185, 129, 0.20);';
-        } else if (fechaApuestaStr === ayerStr) {
-          estiloFondoFila = 'background-color: rgba(245, 158, 11, 0.20);';
-        }
+        const estiloFondoFila = esFilaPar
+          ? 'background-color: rgba(125, 211, 252, 0.34);'
+          : 'background-color: rgba(253, 224, 71, 0.26);';
 
         const estiloInputAdmin = esFilaPar
-          ? 'background: #f0f9ff; color: #0f172a; border: 1px solid #7dd3fc; font-weight: 600;'
-          : 'background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; font-weight: 600;';
+          ? 'background: #ffffff; color: #0f172a; border: 1px solid #0284c7; font-weight: 600;'
+          : 'background: #fffef5; color: #0f172a; border: 1px solid #d97706; font-weight: 600;';
         const estiloSelectAdmin = esFilaPar
-          ? 'background: #e0f2fe; color: #0f172a; border: 1px solid #38bdf8; font-weight: 600;'
-          : 'background: #ffffff; color: #0f172a; border: 1px solid #94a3b8; font-weight: 600;';
+          ? 'background: #ffffff; color: #0f172a; border: 1px solid #0369a1; font-weight: 600;'
+          : 'background: #fffef5; color: #0f172a; border: 1px solid #b45309; font-weight: 600;';
 
-        const etiquetaUsuarioAdmin = `<div style="font-size: 0.68rem; color: #38bdf8; font-weight: 600; margin-top: 2px; line-height: 1.15;">${escaparHtmlApuesta(obtenerCorreoUsuarioApuesta(row.perfil_id))}</div>`;
+        const etiquetaUsuarioAdmin = `<div style="font-size: 0.68rem; color: #7dd3fc; font-weight: 700; margin-top: 2px; line-height: 1.15;">${escaparHtmlApuesta(obtenerCorreoUsuarioApuesta(row.perfil_id))}</div>`;
         const estaOn = Boolean(row.publicar_propuesta);
         const botonTogglePropuesta = `<button type="button" class="btn ${estaOn ? 'btn-success' : 'btn-secondary'}" onclick="alternarPublicarPropuesta(${row.id}, ${estaOn})" title="Compartir propuesta con usuarios" style="padding: 2px 6px; font-size: 0.66rem; font-weight: 700; border-radius: 5px;">${estaOn ? 'ON' : 'OFF'}</button>`;
 
@@ -1516,7 +1512,7 @@ async function loadApuestas() {
                 <button class="btn btn-danger" onclick="eliminarApuesta(${row.id})" title="Eliminar"><i class="bi bi-trash"></i></button>
               </div>
             </td>
-            <td style="font-weight: 700; color: #e2e8f0; font-size: 0.72rem;">#${row.id}</td>
+            <td style="font-weight: 700; color: #f8fafc; font-size: 0.72rem;">#${row.id}</td>
             <td><input type="text" id="fecha_${row.id}" value="${escaparHtmlApuesta(fechaVisual)}" style="width:98px; ${estiloInputAdmin}" title="Formato: DD/MM HH:mm" disabled></td>
             <td>
               <select id="casa_${row.id}" style="${estiloSelectAdmin}" disabled>
@@ -1530,7 +1526,7 @@ async function loadApuestas() {
                 ${['Sure FB', '1 Value', '2 Values comb.', 'Sure', 'Híbrido'].map(t => `<option ${row.tipo === t ? 'selected' : ''} style="background:#ffffff; color:#0f172a;">${t}</option>`).join('')}
               </select>
             </td>
-            <td><input type="text" id="evento_${row.id}" value="${escaparHtmlApuesta(eventoTexto)}" title="${escaparHtmlApuesta(eventoTexto)}" style="width:145px; ${estiloInputAdmin}" disabled></td>
+            <td>${construirEventoConBotonInfo(filaIdStr, eventoTexto, `width:132px; ${estiloInputAdmin}`, 'disabled')}</td>
             <td><input type="text" id="liga_${row.id}" value="${escaparHtmlApuesta(ligaTexto)}" title="${escaparHtmlApuesta(ligaTexto)}" style="width:125px; ${estiloInputAdmin}" disabled></td>
             <td><input type="text" id="mercado_${row.id}" value="${escaparHtmlApuesta(mercadoTexto)}" title="${escaparHtmlApuesta(mercadoTexto)}" style="width:145px; ${estiloInputAdmin}" disabled></td>
             <td><input type="text" id="deporte_${row.id}" value="${escaparHtmlApuesta(deporteTexto)}" style="width:92px; ${estiloInputAdmin}" disabled></td>
@@ -1549,7 +1545,7 @@ async function loadApuestas() {
                 ${['', 'OK', 'KO', 'DRAW', 'HL', 'HW'].map(r => `<option value="${r}" ${resultadoValor === r ? 'selected' : ''} style="background:#ffffff; color:#0f172a;">${r || '--'}</option>`).join('')}
               </select>
             </td>
-            <td id="bene_${row.id}" style="font-weight:700; font-size:0.74rem; padding:3px 6px; border-radius:4px; background:rgba(255,255,255,0.06); color:${beneficioCalculado >= 0 ? '#34d399' : '#fb7185'}">${beneficioCalculado.toFixed(2)} €</td>
+            <td id="bene_${row.id}" style="font-weight:700; font-size:0.74rem; padding:3px 6px; border-radius:4px; background:rgba(15,23,42,0.35); color:${beneficioCalculado >= 0 ? '#6ee7b7' : '#fda4af'}">${beneficioCalculado.toFixed(2)} €</td>
             <td><input type="text" id="libre_${row.id}" value="${escaparHtmlApuesta(libreTexto)}" title="${escaparHtmlApuesta(libreTexto)}" style="width:120px; ${estiloInputAdmin}" disabled></td>
             <td><input type="number" id="ano_${row.id}" value="${row.ano || new Date().getFullYear()}" style="width:64px; ${estiloInputAdmin}" disabled></td>
             <td><input type="text" id="fecha_click_${row.id}" value="${escaparHtmlApuesta(fechaClickVisual)}" style="width:98px; ${estiloInputAdmin}" title="Formato: DD/MM HH:mm" disabled></td>
