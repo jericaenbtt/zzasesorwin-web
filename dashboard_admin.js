@@ -82,7 +82,6 @@
     return parseFloat(apuesta.beneficio) || 0;
   }
 
-
   async function listarPerfilesAdmin(perfilAdmin) {
     const lista = [];
     if (perfilAdmin && perfilAdmin.id && typeof db !== 'undefined' && typeof db.rpc === 'function') {
@@ -210,17 +209,14 @@
     }
   }
 
-  // --------------------------------------------------------------------------
-  // Resumen mensual con los últimos 4 meses visibles y anteriores en desplegable
-  // --------------------------------------------------------------------------
-  function construirHtmlResumenMensualColapsable(filas, tituloBloque, idPrefijo) {
+  function construirHtmlResumenMensualColapsable(filas, tituloBloque, idPrefijo, mapaCasas = {}) {
     const diasMap = {};
     (filas || []).forEach(row => {
       if (!row.fecha) return;
       const diaStr = String(row.fecha).substring(0, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(diaStr)) return;
 
-      const beneficio = obtenerBeneficioEfectivoApuesta(row, esCasaPropuesta(row, {}));
+      const beneficio = obtenerBeneficioEfectivoApuesta(row, esCasaPropuesta(row, mapaCasas));
       const tipoLimpio = (row.tipo || '').trim().toLowerCase();
       const cantidad = tipoLimpio === 'sure fb' ? 0 : (parseFloat(row.cantidad) || 0);
 
@@ -355,9 +351,6 @@
     }
   };
 
-  // --------------------------------------------------------------------------
-  // Cálculo de métricas por fila (reutilizable para casas normales y Propuesta)
-  // --------------------------------------------------------------------------
   function obtenerGananciaAjustadaAdmin(apuesta, todasApuestas) {
     const ben = parseFloat(apuesta.beneficio) || 0;
     const tipo = (apuesta.tipo || '').trim().toLowerCase();
@@ -657,7 +650,6 @@
     const pctTotHib = totVolHib > 0 ? (totGanHib2 / totVolHib) * 100 : 0;
     const pctTotVal = totVolVal > 0 ? (totGanVal / totVolVal) * 100 : 0;
 
-    // Fila fija de Propuesta debajo de TOTALES (no suma a totales ni a métricas superiores)
     const mProp = calcularMetricasFilaAdmin(apuestasPropuesta || [], [], apuestasPropuesta || [], true);
     const filaPropuestaHtml = `
       <tr class="fila-propuesta-fija" style="position: sticky; left: 0; bottom: 0; z-index: 22; background: #fef3c7; color: #78350f; font-weight: bold; border-top: 2px solid #d97706;">
@@ -738,7 +730,7 @@
     `;
   }
 
-  function actualizarSidebarAdmin(apuestasAdminSinPropuesta, apuestasPropuesta) {
+  function actualizarSidebarAdmin(apuestasAdminGlobal, apuestasPropuesta, mapaCasas = {}) {
     const sidebar = document.getElementById('sidebar-historico');
     if (!sidebar) return;
 
@@ -755,12 +747,11 @@
     }
 
     wrapper.innerHTML =
-      construirHtmlResumenMensualColapsable(apuestasAdminSinPropuesta, 'Resumen Mensual', 'admin_main') +
-      construirHtmlResumenMensualColapsable(apuestasPropuesta, 'Resumen Mensual — Propuesta', 'admin_prop');
+      construirHtmlResumenMensualColapsable(apuestasAdminGlobal, 'Resumen Mensual', 'admin_main', mapaCasas) +
+      construirHtmlResumenMensualColapsable(apuestasPropuesta, 'Resumen Mensual — Propuesta', 'admin_prop', mapaCasas);
   }
 
   async function renderizarVistaUsuarioSeleccionado(perfilAdmin, usuarioIdSeleccionado, fechaDesde, fechaHasta, mapaCasas) {
-    // Restaurar visibilidad del botón "Nuevo registro" si el usuario seleccionado es distinto al admin o delegar en dashboard_usuario.js
     const prevPerfil = window.appState ? window.appState.perfil : null;
     const prevEsAdmin = window.appState ? window.appState.esAdmin : null;
 
@@ -801,7 +792,6 @@
       if (elVol) elVol.textContent = volTot.toFixed(0) + ' €';
       if (elAps) elAps.textContent = String(numTot);
 
-      // Reutiliza la función de dashboard_usuario.js si está cargada
       if (typeof window.loadDashboard === 'function' && window.loadDashboard !== cargarDashboardAdmin) {
         await window.loadDashboard();
       } else {
@@ -852,7 +842,7 @@
             wrapper.id = 'resumenMensualDobleAdmin';
             sidebar.appendChild(wrapper);
           }
-          wrapper.innerHTML = construirHtmlResumenMensualColapsable(apuestasSinProp, 'Resumen Mensual', 'usr_sel');
+          wrapper.innerHTML = construirHtmlResumenMensualColapsable(apuestasSinProp, 'Resumen Mensual', 'usr_sel', mapaCasas);
         }
       }
     } finally {
@@ -887,7 +877,6 @@
       return;
     }
 
-    // Vista ADMIN: apuestas y casas del perfil admin
     let queryApAdmin = db.from('zzasesor_apuestas').select('*').order('fecha', { ascending: true });
     if (perfilAdmin && perfilAdmin.id) {
       queryApAdmin = queryApAdmin.eq('perfil_id', perfilAdmin.id);
@@ -908,13 +897,15 @@
       ? resCasasAll.data.filter(c => !c.perfil_id || String(c.perfil_id) === String(perfilAdmin.id))
       : ((!resCasasAll.error && Array.isArray(resCasasAll.data)) ? resCasasAll.data : []);
 
-    // "Propuesta" queda aislada: no suma en beneficios ni en apuestas realizadas del admin
     const apuestasAdminSinPropuesta = apuestasAdminAll.filter(ap => !esCasaPropuesta(ap, mapaCasas));
     const apuestasPropuesta = apuestasAdminAll.filter(ap => esCasaPropuesta(ap, mapaCasas));
 
-    const totBeneficio = apuestasAdminSinPropuesta.reduce((acc, r) => acc + (parseFloat(r.beneficio) || 0), 0);
-    const totVolumen = apuestasAdminSinPropuesta.reduce((acc, r) => acc + (parseFloat(r.cantidad) || 0), 0);
-    const totApuestas = apuestasAdminSinPropuesta.length;
+    const totBeneficio = apuestasAdminAll.reduce(
+      (acc, r) => acc + obtenerBeneficioEfectivoApuesta(r, esCasaPropuesta(r, mapaCasas)),
+      0
+    );
+    const totVolumen = apuestasAdminAll.reduce((acc, r) => acc + (parseFloat(r.cantidad) || 0), 0);
+    const totApuestas = apuestasAdminAll.length;
 
     const elBen = document.getElementById('totBeneficio');
     const elVol = document.getElementById('totVolumen');
@@ -939,10 +930,9 @@
       perfilAdmin && perfilAdmin.id ? perfilAdmin.id : 'admin'
     );
 
-    actualizarSidebarAdmin(apuestasAdminSinPropuesta, apuestasPropuesta);
+    actualizarSidebarAdmin(apuestasAdminAll, apuestasPropuesta, mapaCasas);
   }
 
-  // Solo tomamos el relevo principal si el rol activo en sesión es admin
   if (esRolAdminReal()) {
     window.loadDashboard = cargarDashboardAdmin;
     window.loadDashboardTablaCentral = cargarDashboardAdmin;
@@ -953,18 +943,18 @@
     });
   }
 
-(function vigilarBarraDashboardAdminEnOtrasPestanas() {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  const limpiarSiNoEsDashboard = () => {
-    const barra = document.getElementById('barraFiltroUsuarioDashboardAdmin');
-    if (!barra) return;
-    const seccionDash = document.getElementById('tab-dashboard');
-    const activa = Boolean(seccionDash && (seccionDash.classList.contains('active') || seccionDash.offsetParent !== null));
-    if (!activa) {
-      barra.remove();
-    }
-  };
-  document.addEventListener('click', () => setTimeout(limpiarSiNoEsDashboard, 0), true);
-  window.addEventListener('hashchange', limpiarSiNoEsDashboard);
-})();
+  (function vigilarBarraDashboardAdminEnOtrasPestanas() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const limpiarSiNoEsDashboard = () => {
+      const barra = document.getElementById('barraFiltroUsuarioDashboardAdmin');
+      if (!barra) return;
+      const seccionDash = document.getElementById('tab-dashboard');
+      const activa = Boolean(seccionDash && (seccionDash.classList.contains('active') || seccionDash.offsetParent !== null));
+      if (!activa) {
+        barra.remove();
+      }
+    };
+    document.addEventListener('click', () => setTimeout(limpiarSiNoEsDashboard, 0), true);
+    window.addEventListener('hashchange', limpiarSiNoEsDashboard);
+  })();
 })();
