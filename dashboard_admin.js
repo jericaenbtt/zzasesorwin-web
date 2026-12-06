@@ -31,6 +31,117 @@
       .replace(/'/g, '&#39;');
   }
 
+  function asegurarEstilosMovilAdmin() {
+    if (document.getElementById('estilosMovilDashboardAdmin')) return;
+    const style = document.createElement('style');
+    style.id = 'estilosMovilDashboardAdmin';
+    style.textContent = `
+      @media (max-width: 640px) {
+        #dashFiltroDesde,
+        #dashFiltroHasta {
+          min-width: 0 !important;
+          width: auto !important;
+          max-width: 92px !important;
+          flex: 1 1 0 !important;
+          padding: 3px 4px !important;
+          font-size: 0.64rem !important;
+        }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function compactarFiltroFechasMovilAdmin() {
+    const desde = document.getElementById('dashFiltroDesde');
+    const hasta = document.getElementById('dashFiltroHasta');
+    if (!desde && !hasta) return;
+
+    const ref = desde || hasta;
+    let contenedor = ref.closest('form, .filtros, .filter-bar, .filters, .toolbar, .card, .panel');
+    if (!contenedor || contenedor.id === 'app-container') {
+      let cand = ref.parentElement;
+      for (let i = 0; i < 4 && cand && cand.parentElement; i++) {
+        if (hasta && cand.contains(hasta)) {
+          contenedor = cand;
+          break;
+        }
+        cand = cand.parentElement;
+      }
+    }
+    if (!contenedor) return;
+
+    if (window.innerWidth <= 640) {
+      contenedor.dataset.filtroCompactadoMovilAdmin = '1';
+      contenedor.style.display = 'flex';
+      contenedor.style.flexDirection = 'row';
+      contenedor.style.flexWrap = 'nowrap';
+      contenedor.style.alignItems = 'center';
+      contenedor.style.justifyContent = 'space-between';
+      contenedor.style.gap = '3px';
+      contenedor.style.padding = '7px 6px';
+      contenedor.style.overflowX = 'auto';
+
+      contenedor.querySelectorAll('label').forEach(lbl => {
+        lbl.style.fontSize = '0.62rem';
+        lbl.style.whiteSpace = 'nowrap';
+        lbl.style.margin = '0';
+      });
+
+      [desde, hasta].forEach(inp => {
+        if (!inp) return;
+        inp.style.minWidth = '0';
+        inp.style.width = 'auto';
+        inp.style.maxWidth = '92px';
+        inp.style.flex = '1 1 0';
+        inp.style.padding = '3px 4px';
+        inp.style.fontSize = '0.62rem';
+        inp.style.margin = '0';
+      });
+
+      contenedor.querySelectorAll('button').forEach(btn => {
+        btn.style.padding = '3px 6px';
+        btn.style.fontSize = '0.62rem';
+        btn.style.whiteSpace = 'nowrap';
+        btn.style.flexShrink = '0';
+        btn.style.margin = '0';
+      });
+    } else if (contenedor.dataset.filtroCompactadoMovilAdmin === '1') {
+      contenedor.style.display = '';
+      contenedor.style.flexDirection = '';
+      contenedor.style.flexWrap = '';
+      contenedor.style.alignItems = '';
+      contenedor.style.justifyContent = '';
+      contenedor.style.gap = '';
+      contenedor.style.padding = '';
+      contenedor.style.overflowX = '';
+
+      contenedor.querySelectorAll('label').forEach(lbl => {
+        lbl.style.fontSize = '';
+        lbl.style.whiteSpace = '';
+        lbl.style.margin = '';
+      });
+
+      [desde, hasta].forEach(inp => {
+        if (!inp) return;
+        inp.style.minWidth = '';
+        inp.style.width = '';
+        inp.style.maxWidth = '';
+        inp.style.flex = '';
+        inp.style.padding = '';
+        inp.style.fontSize = '';
+        inp.style.margin = '';
+      });
+
+      contenedor.querySelectorAll('button').forEach(btn => {
+        btn.style.padding = '';
+        btn.style.fontSize = '';
+        btn.style.whiteSpace = '';
+        btn.style.flexShrink = '';
+        btn.style.margin = '';
+      });
+    }
+  }
+
   function obtenerNombreCasaApuesta(apuesta, mapaCasas) {
     return (
       apuesta.casa_nombre ||
@@ -504,6 +615,8 @@
     const contenedor = document.getElementById('tablaCasasRendimiento');
     if (!contenedor) return;
 
+    const esMovil = window.innerWidth <= 640;
+
     const casasActivasNoPropuesta = (casasAdmin || []).filter(
       c => !c.es_ficticia_admin && (c.nombre || '').trim().toLowerCase() !== 'propuesta' && c.activa !== false
     );
@@ -617,6 +730,12 @@
     let totVolVal = 0, totGanVal = 0;
     let totIrpf = 0;
 
+    const estiloCasaFija = esMovil
+      ? 'position: sticky; left: 0; font-weight: bold; z-index: 20; color: #1f2937; max-width: 74px; width: 74px; padding: 5px 4px; font-size: 0.62rem;'
+      : 'position: sticky; left: 0; font-weight: bold; z-index: 20; color: #1f2937;';
+
+    const estiloCeldaMovil = esMovil ? 'padding: 5px 4px; font-size: 0.62rem;' : '';
+
     let bodyHtml = '';
     todasFilasCuerpo.forEach((f, idx) => {
       totSaldo += f.saldo;
@@ -636,7 +755,7 @@
       const esPrimera = idx === 0;
       const esUltima = idx === filasNormales.length - 1;
 
-      const controlesOrden = f.esInactivo
+      const controlesOrden = (f.esInactivo || esMovil)
         ? ''
         : `<span style="display: inline-flex; gap: 3px;">
             <button type="button" onclick="moverCasaAdmin('${escaparHtml(f.key)}', -1)" ${esPrimera ? 'disabled' : ''} title="Subir posición" style="background: #fef08a; color: #713f12; border: 1px solid #eab308; border-radius: 3px; padding: 1px 5px; font-size: 0.7rem; cursor: ${esPrimera ? 'not-allowed' : 'pointer'}; opacity: ${esPrimera ? '0.35' : '1'};">▲</button>
@@ -645,28 +764,28 @@
 
       bodyHtml += `
         <tr data-casa-key="${escaparHtml(f.key)}" style="background: ${bgFila}; color: #1f2937; ${styleCursiva}">
-          <td style="position: sticky; left: 0; background: ${bgFila}; font-weight: bold; z-index: 20; color: #1f2937;">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-              <span>${escaparHtml(f.nombre)}</span>
+          <td style="${estiloCasaFija} background: ${bgFila};">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0;">
+              <span title="${escaparHtml(f.nombre)}" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block;">${escaparHtml(f.nombre)}</span>
               ${controlesOrden}
             </div>
           </td>
-          <td style="font-weight: bold; color: ${colorNumero(f.saldo)};">${f.saldo.toFixed(0)} €</td>
-          <td>${f.enJuego.toFixed(0)} €</td>
-          <td style="background: rgba(59, 130, 246, 0.10);">${f.volSure.toFixed(0)} €</td>
-          <td style="background: rgba(59, 130, 246, 0.10); color: ${colorNumero(f.ganSure)};">${f.ganSure.toFixed(0)} €</td>
-          <td style="background: rgba(59, 130, 246, 0.10); color: ${colorNumero(f.ganSure2)};">${f.ganSure2.toFixed(0)} €</td>
-          <td style="background: rgba(59, 130, 246, 0.10);">0 € / 0 €</td>
-          <td style="background: rgba(59, 130, 246, 0.10);">${f.pctSure.toFixed(1)}%</td>
-          <td style="background: rgba(168, 85, 247, 0.10);">${f.volHib.toFixed(0)} €</td>
-          <td style="background: rgba(168, 85, 247, 0.10); color: ${colorNumero(f.ganHib)};">${f.ganHib.toFixed(0)} €</td>
-          <td style="background: rgba(168, 85, 247, 0.10); color: ${colorNumero(f.ganHib2)};">${f.ganHib2.toFixed(0)} €</td>
-          <td style="background: rgba(168, 85, 247, 0.10);">0 € / 0 €</td>
-          <td style="background: rgba(168, 85, 247, 0.10);">${f.pctHib.toFixed(1)}%</td>
-          <td style="background: rgba(20, 184, 166, 0.12);">${f.volVal.toFixed(0)} €</td>
-          <td style="background: rgba(20, 184, 166, 0.12); color: ${colorNumero(f.ganVal)};">${f.ganVal.toFixed(0)} €</td>
-          <td style="background: rgba(20, 184, 166, 0.12);">${f.pctVal.toFixed(1)}%</td>
-          <td style="font-weight: bold; color: ${colorNumero(f.irpf)};">${f.irpf.toFixed(0)} €</td>
+          <td style="${estiloCeldaMovil} font-weight: bold; color: ${colorNumero(f.saldo)};">${f.saldo.toFixed(0)} €</td>
+          <td style="${estiloCeldaMovil}">${f.enJuego.toFixed(0)} €</td>
+          <td style="${estiloCeldaMovil} background: rgba(59, 130, 246, 0.10);">${f.volSure.toFixed(0)} €</td>
+          <td style="${estiloCeldaMovil} background: rgba(59, 130, 246, 0.10); color: ${colorNumero(f.ganSure)};">${f.ganSure.toFixed(0)} €</td>
+          <td style="${estiloCeldaMovil} background: rgba(59, 130, 246, 0.10); color: ${colorNumero(f.ganSure2)};">${f.ganSure2.toFixed(0)} €</td>
+          <td style="${estiloCeldaMovil} background: rgba(59, 130, 246, 0.10);">0 € / 0 €</td>
+          <td style="${estiloCeldaMovil} background: rgba(59, 130, 246, 0.10);">${f.pctSure.toFixed(1)}%</td>
+          <td style="${estiloCeldaMovil} background: rgba(168, 85, 247, 0.10);">${f.volHib.toFixed(0)} €</td>
+          <td style="${estiloCeldaMovil} background: rgba(168, 85, 247, 0.10); color: ${colorNumero(f.ganHib)};">${f.ganHib.toFixed(0)} €</td>
+          <td style="${estiloCeldaMovil} background: rgba(168, 85, 247, 0.10); color: ${colorNumero(f.ganHib2)};">${f.ganHib2.toFixed(0)} €</td>
+          <td style="${estiloCeldaMovil} background: rgba(168, 85, 247, 0.10);">0 € / 0 €</td>
+          <td style="${estiloCeldaMovil} background: rgba(168, 85, 247, 0.10);">${f.pctHib.toFixed(1)}%</td>
+          <td style="${estiloCeldaMovil} background: rgba(20, 184, 166, 0.12);">${f.volVal.toFixed(0)} €</td>
+          <td style="${estiloCeldaMovil} background: rgba(20, 184, 166, 0.12); color: ${colorNumero(f.ganVal)};">${f.ganVal.toFixed(0)} €</td>
+          <td style="${estiloCeldaMovil} background: rgba(20, 184, 166, 0.12);">${f.pctVal.toFixed(1)}%</td>
+          <td style="${estiloCeldaMovil} font-weight: bold; color: ${colorNumero(f.irpf)};">${f.irpf.toFixed(0)} €</td>
         </tr>
       `;
     });
@@ -675,77 +794,79 @@
     const pctTotHib = totVolHib > 0 ? (totGanHib2 / totVolHib) * 100 : 0;
     const pctTotVal = totVolVal > 0 ? (totGanVal / totVolVal) * 100 : 0;
 
+    const bottomTotales = esMovil ? '22px' : '28px';
+
     const mProp = calcularMetricasFilaAdmin(apuestasPropuesta || [], [], apuestasPropuesta || [], true);
     const filaPropuestaHtml = `
       <tr class="fila-propuesta-fija" style="position: sticky; left: 0; bottom: 0; z-index: 22; background: #fef3c7; color: #78350f; font-weight: bold; border-top: 2px solid #d97706;">
-        <td style="position: sticky; left: 0; bottom: 0; z-index: 26; background: #fde68a; color: #78350f; font-weight: bold; border-top: 2px solid #d97706;">Propuesta</td>
-        <td style="position: sticky; bottom: 0; z-index: 12; background: #fef3c7; color: ${colorNumero(mProp.saldo)}; border-top: 2px solid #d97706;">${mProp.saldo.toFixed(0)} €</td>
-        <td style="position: sticky; bottom: 0; z-index: 12; background: #fef3c7; border-top: 2px solid #d97706;">${mProp.enJuego.toFixed(0)} €</td>
-        <td style="position: sticky; bottom: 0; z-index: 12; background: #fef3c7; border-top: 2px solid #d97706;">${mProp.volSure.toFixed(0)} €</td>
-        <td style="position: sticky; bottom: 0; z-index: 12; background: #fef3c7; color: ${colorNumero(mProp.ganSure)}; border-top: 2px solid #d97706;">${mProp.ganSure.toFixed(0)} €</td>
-        <td style="position: sticky; bottom: 0; z-index: 12; background: #fef3c7; color: ${colorNumero(mProp.ganSure2)}; border-top: 2px solid #d97706;">${mProp.ganSure2.toFixed(0)} €</td>
-        <td style="position: sticky; bottom: 0; z-index: 12; background: #fef3c7; border-top: 2px solid #d97706;">0 € / 0 €</td>
-        <td style="position: sticky; bottom: 0; z-index: 12; background: #fef3c7; border-top: 2px solid #d97706;">${mProp.pctSure.toFixed(1)}%</td>
-        <td style="position: sticky; bottom: 0; z-index: 12; background: #fef3c7; border-top: 2px solid #d97706;">${mProp.volHib.toFixed(0)} €</td>
-        <td style="position: sticky; bottom: 0; z-index: 12; background: #fef3c7; color: ${colorNumero(mProp.ganHib)}; border-top: 2px solid #d97706;">${mProp.ganHib.toFixed(0)} €</td>
-        <td style="position: sticky; bottom: 0; z-index: 12; background: #fef3c7; color: ${colorNumero(mProp.ganHib2)}; border-top: 2px solid #d97706;">${mProp.ganHib2.toFixed(0)} €</td>
-        <td style="position: sticky; bottom: 0; z-index: 12; background: #fef3c7; border-top: 2px solid #d97706;">0 € / 0 €</td>
-        <td style="position: sticky; bottom: 0; z-index: 12; background: #fef3c7; border-top: 2px solid #d97706;">${mProp.pctHib.toFixed(1)}%</td>
-        <td style="position: sticky; bottom: 0; z-index: 12; background: #fef3c7; border-top: 2px solid #d97706;">${mProp.volVal.toFixed(0)} €</td>
-        <td style="position: sticky; bottom: 0; z-index: 12; background: #fef3c7; color: ${colorNumero(mProp.ganVal)}; border-top: 2px solid #d97706;">${mProp.ganVal.toFixed(0)} €</td>
-        <td style="position: sticky; bottom: 0; z-index: 12; background: #fef3c7; border-top: 2px solid #d97706;">${mProp.pctVal.toFixed(1)}%</td>
-        <td style="position: sticky; bottom: 0; z-index: 12; background: #fef3c7; color: ${colorNumero(mProp.irpf)}; border-top: 2px solid #d97706;">${mProp.irpf.toFixed(0)} €</td>
+        <td style="${estiloCasaFija} bottom: 0; z-index: 26; background: #fde68a; color: #78350f; border-top: 2px solid #d97706;">Propuesta</td>
+        <td style="${estiloCeldaMovil} position: sticky; bottom: 0; z-index: 12; background: #fef3c7; color: ${colorNumero(mProp.saldo)}; border-top: 2px solid #d97706;">${mProp.saldo.toFixed(0)} €</td>
+        <td style="${estiloCeldaMovil} position: sticky; bottom: 0; z-index: 12; background: #fef3c7; border-top: 2px solid #d97706;">${mProp.enJuego.toFixed(0)} €</td>
+        <td style="${estiloCeldaMovil} position: sticky; bottom: 0; z-index: 12; background: #fef3c7; border-top: 2px solid #d97706;">${mProp.volSure.toFixed(0)} €</td>
+        <td style="${estiloCeldaMovil} position: sticky; bottom: 0; z-index: 12; background: #fef3c7; color: ${colorNumero(mProp.ganSure)}; border-top: 2px solid #d97706;">${mProp.ganSure.toFixed(0)} €</td>
+        <td style="${estiloCeldaMovil} position: sticky; bottom: 0; z-index: 12; background: #fef3c7; color: ${colorNumero(mProp.ganSure2)}; border-top: 2px solid #d97706;">${mProp.ganSure2.toFixed(0)} €</td>
+        <td style="${estiloCeldaMovil} position: sticky; bottom: 0; z-index: 12; background: #fef3c7; border-top: 2px solid #d97706;">0 € / 0 €</td>
+        <td style="${estiloCeldaMovil} position: sticky; bottom: 0; z-index: 12; background: #fef3c7; border-top: 2px solid #d97706;">${mProp.pctSure.toFixed(1)}%</td>
+        <td style="${estiloCeldaMovil} position: sticky; bottom: 0; z-index: 12; background: #fef3c7; border-top: 2px solid #d97706;">${mProp.volHib.toFixed(0)} €</td>
+        <td style="${estiloCeldaMovil} position: sticky; bottom: 0; z-index: 12; background: #fef3c7; color: ${colorNumero(mProp.ganHib)}; border-top: 2px solid #d97706;">${mProp.ganHib.toFixed(0)} €</td>
+        <td style="${estiloCeldaMovil} position: sticky; bottom: 0; z-index: 12; background: #fef3c7; color: ${colorNumero(mProp.ganHib2)}; border-top: 2px solid #d97706;">${mProp.ganHib2.toFixed(0)} €</td>
+        <td style="${estiloCeldaMovil} position: sticky; bottom: 0; z-index: 12; background: #fef3c7; border-top: 2px solid #d97706;">0 € / 0 €</td>
+        <td style="${estiloCeldaMovil} position: sticky; bottom: 0; z-index: 12; background: #fef3c7; border-top: 2px solid #d97706;">${mProp.pctHib.toFixed(1)}%</td>
+        <td style="${estiloCeldaMovil} position: sticky; bottom: 0; z-index: 12; background: #fef3c7; border-top: 2px solid #d97706;">${mProp.volVal.toFixed(0)} €</td>
+        <td style="${estiloCeldaMovil} position: sticky; bottom: 0; z-index: 12; background: #fef3c7; color: ${colorNumero(mProp.ganVal)}; border-top: 2px solid #d97706;">${mProp.ganVal.toFixed(0)} €</td>
+        <td style="${estiloCeldaMovil} position: sticky; bottom: 0; z-index: 12; background: #fef3c7; border-top: 2px solid #d97706;">${mProp.pctVal.toFixed(1)}%</td>
+        <td style="${estiloCeldaMovil} position: sticky; bottom: 0; z-index: 12; background: #fef3c7; color: ${colorNumero(mProp.irpf)}; border-top: 2px solid #d97706;">${mProp.irpf.toFixed(0)} €</td>
       </tr>
     `;
 
     contenedor.innerHTML = `
-      <div class="card" style="margin-top: 20px; overflow-x: auto; background: #fffbeb; color: #1f2937; border: 1px solid #fde68a;">
-        <h3 style="margin-bottom: 15px; font-size: 0.9rem; color: #1f2937;">
-          DETALLE ANALÍTICO POR CASA DE APUESTAS
+      <div class="card" style="margin-top: 20px; overflow-x: auto; background: #fffbeb; color: #1f2937; border: 1px solid #fde68a; padding: ${esMovil ? '10px 7px' : ''};">
+        <h3 style="margin-bottom: 12px; font-size: ${esMovil ? '0.8rem' : '0.9rem'}; color: #1f2937;">
+          Análisis por casas de apuestas
         </h3>
         <div class="table-container" style="max-height: 520px; overflow: auto; position: relative;">
-          <table style="font-size: 0.75rem; white-space: nowrap; border-collapse: separate; border-spacing: 0;">
+          <table style="font-size: ${esMovil ? '0.62rem' : '0.75rem'}; white-space: nowrap; border-collapse: separate; border-spacing: 0; width: 100%;">
             <thead>
               <tr>
-                <th style="position: sticky; top: 0; left: 0; background: #fef08a; color: #713f12; z-index: 30;">Casa</th>
-                <th style="position: sticky; top: 0; background: #fef08a; color: #713f12; z-index: 15;">Saldo (€)</th>
-                <th style="position: sticky; top: 0; background: #fef08a; color: #713f12; z-index: 15;">En juego (€)</th>
-                <th style="position: sticky; top: 0; background: #bfdbfe; color: #1e3a8a; z-index: 15;">Vol. Sure</th>
-                <th style="position: sticky; top: 0; background: #bfdbfe; color: #1e3a8a; z-index: 15;">Gan. Sure</th>
-                <th style="position: sticky; top: 0; background: #bfdbfe; color: #1e3a8a; z-index: 15;">Gan. Sure/2</th>
-                <th style="position: sticky; top: 0; background: #bfdbfe; color: #1e3a8a; z-index: 15;">com vs es</th>
-                <th style="position: sticky; top: 0; background: #bfdbfe; color: #1e3a8a; z-index: 15;">% Sure</th>
-                <th style="position: sticky; top: 0; background: #e9d5ff; color: #581c87; z-index: 15;">Vol. Híbrido</th>
-                <th style="position: sticky; top: 0; background: #e9d5ff; color: #581c87; z-index: 15;">Gan. Híbrido</th>
-                <th style="position: sticky; top: 0; background: #e9d5ff; color: #581c87; z-index: 15;">Gan. Híbrido/2</th>
-                <th style="position: sticky; top: 0; background: #e9d5ff; color: #581c87; z-index: 15;">com vs es</th>
-                <th style="position: sticky; top: 0; background: #e9d5ff; color: #581c87; z-index: 15;">% Híbrido</th>
-                <th style="position: sticky; top: 0; background: #99f6e4; color: #134e4a; z-index: 15;">Vol. Value</th>
-                <th style="position: sticky; top: 0; background: #99f6e4; color: #134e4a; z-index: 15;">Gan. Value</th>
-                <th style="position: sticky; top: 0; background: #99f6e4; color: #134e4a; z-index: 15;">% Value</th>
-                <th style="position: sticky; top: 0; background: #fef08a; color: #713f12; z-index: 15;">IRPF</th>
+                <th style="${estiloCasaFija} top: 0; background: #fef08a; color: #713f12; z-index: 30;">Casa</th>
+                <th style="${estiloCeldaMovil} position: sticky; top: 0; background: #fef08a; color: #713f12; z-index: 15;">Saldo (€)</th>
+                <th style="${estiloCeldaMovil} position: sticky; top: 0; background: #fef08a; color: #713f12; z-index: 15;">En juego (€)</th>
+                <th style="${estiloCeldaMovil} position: sticky; top: 0; background: #bfdbfe; color: #1e3a8a; z-index: 15;">Vol. Sure</th>
+                <th style="${estiloCeldaMovil} position: sticky; top: 0; background: #bfdbfe; color: #1e3a8a; z-index: 15;">Gan. Sure</th>
+                <th style="${estiloCeldaMovil} position: sticky; top: 0; background: #bfdbfe; color: #1e3a8a; z-index: 15;">Gan. Sure/2</th>
+                <th style="${estiloCeldaMovil} position: sticky; top: 0; background: #bfdbfe; color: #1e3a8a; z-index: 15;">com vs es</th>
+                <th style="${estiloCeldaMovil} position: sticky; top: 0; background: #bfdbfe; color: #1e3a8a; z-index: 15;">% Sure</th>
+                <th style="${estiloCeldaMovil} position: sticky; top: 0; background: #e9d5ff; color: #581c87; z-index: 15;">Vol. Híbrido</th>
+                <th style="${estiloCeldaMovil} position: sticky; top: 0; background: #e9d5ff; color: #581c87; z-index: 15;">Gan. Híbrido</th>
+                <th style="${estiloCeldaMovil} position: sticky; top: 0; background: #e9d5ff; color: #581c87; z-index: 15;">Gan. Híbrido/2</th>
+                <th style="${estiloCeldaMovil} position: sticky; top: 0; background: #e9d5ff; color: #581c87; z-index: 15;">com vs es</th>
+                <th style="${estiloCeldaMovil} position: sticky; top: 0; background: #e9d5ff; color: #581c87; z-index: 15;">% Híbrido</th>
+                <th style="${estiloCeldaMovil} position: sticky; top: 0; background: #99f6e4; color: #134e4a; z-index: 15;">Vol. Value</th>
+                <th style="${estiloCeldaMovil} position: sticky; top: 0; background: #99f6e4; color: #134e4a; z-index: 15;">Gan. Value</th>
+                <th style="${estiloCeldaMovil} position: sticky; top: 0; background: #99f6e4; color: #134e4a; z-index: 15;">% Value</th>
+                <th style="${estiloCeldaMovil} position: sticky; top: 0; background: #fef08a; color: #713f12; z-index: 15;">IRPF</th>
               </tr>
             </thead>
             <tbody>${bodyHtml}</tbody>
             <tfoot>
               <tr>
-                <td style="position: sticky; left: 0; bottom: 28px; z-index: 25; background: #facc15; font-weight: bold; color: #1f2937; border-top: 2px solid #ca8a04;">TOTALES</td>
-                <td style="position: sticky; bottom: 28px; z-index: 10; background: #fde047; font-weight: bold; color: ${colorNumero(totSaldo)}; border-top: 2px solid #ca8a04;">${totSaldo.toFixed(0)} €</td>
-                <td style="position: sticky; bottom: 28px; z-index: 10; background: #fde047; font-weight: bold; border-top: 2px solid #ca8a04;">${totEnJuego.toFixed(0)} €</td>
-                <td style="position: sticky; bottom: 28px; z-index: 10; background: #93c5fd; font-weight: bold; border-top: 2px solid #ca8a04;">${totVolSure.toFixed(0)} €</td>
-                <td style="position: sticky; bottom: 28px; z-index: 10; background: #93c5fd; font-weight: bold; color: ${colorNumero(totGanSure)}; border-top: 2px solid #ca8a04;">${totGanSure.toFixed(0)} €</td>
-                <td style="position: sticky; bottom: 28px; z-index: 10; background: #93c5fd; font-weight: bold; color: ${colorNumero(totGanSure2)}; border-top: 2px solid #ca8a04;">${totGanSure2.toFixed(0)} €</td>
-                <td style="position: sticky; bottom: 28px; z-index: 10; background: #93c5fd; font-weight: bold; border-top: 2px solid #ca8a04;">0 € / 0 €</td>
-                <td style="position: sticky; bottom: 28px; z-index: 10; background: #93c5fd; font-weight: bold; border-top: 2px solid #ca8a04;">${pctTotSure.toFixed(1)}%</td>
-                <td style="position: sticky; bottom: 28px; z-index: 10; background: #d8b4fe; font-weight: bold; border-top: 2px solid #ca8a04;">${totVolHib.toFixed(0)} €</td>
-                <td style="position: sticky; bottom: 28px; z-index: 10; background: #d8b4fe; font-weight: bold; color: ${colorNumero(totGanHib)}; border-top: 2px solid #ca8a04;">${totGanHib.toFixed(0)} €</td>
-                <td style="position: sticky; bottom: 28px; z-index: 10; background: #d8b4fe; font-weight: bold; color: ${colorNumero(totGanHib2)}; border-top: 2px solid #ca8a04;">${totGanHib2.toFixed(0)} €</td>
-                <td style="position: sticky; bottom: 28px; z-index: 10; background: #d8b4fe; font-weight: bold; border-top: 2px solid #ca8a04;">0 € / 0 €</td>
-                <td style="position: sticky; bottom: 28px; z-index: 10; background: #d8b4fe; font-weight: bold; border-top: 2px solid #ca8a04;">${pctTotHib.toFixed(1)}%</td>
-                <td style="position: sticky; bottom: 28px; z-index: 10; background: #a7f3d0; font-weight: bold; border-top: 2px solid #ca8a04;">${totVolVal.toFixed(0)} €</td>
-                <td style="position: sticky; bottom: 28px; z-index: 10; background: #a7f3d0; font-weight: bold; color: ${colorNumero(totGanVal)}; border-top: 2px solid #ca8a04;">${totGanVal.toFixed(0)} €</td>
-                <td style="position: sticky; bottom: 28px; z-index: 10; background: #a7f3d0; font-weight: bold; border-top: 2px solid #ca8a04;">${pctTotVal.toFixed(1)}%</td>
-                <td style="position: sticky; bottom: 28px; z-index: 10; background: #fde047; font-weight: bold; color: ${colorNumero(totIrpf)}; border-top: 2px solid #ca8a04;">${totIrpf.toFixed(0)} €</td>
+                <td style="${estiloCasaFija} bottom: ${bottomTotales}; z-index: 25; background: #facc15; border-top: 2px solid #ca8a04;">TOTALES</td>
+                <td style="${estiloCeldaMovil} position: sticky; bottom: ${bottomTotales}; z-index: 10; background: #fde047; font-weight: bold; color: ${colorNumero(totSaldo)}; border-top: 2px solid #ca8a04;">${totSaldo.toFixed(0)} €</td>
+                <td style="${estiloCeldaMovil} position: sticky; bottom: ${bottomTotales}; z-index: 10; background: #fde047; font-weight: bold; border-top: 2px solid #ca8a04;">${totEnJuego.toFixed(0)} €</td>
+                <td style="${estiloCeldaMovil} position: sticky; bottom: ${bottomTotales}; z-index: 10; background: #93c5fd; font-weight: bold; border-top: 2px solid #ca8a04;">${totVolSure.toFixed(0)} €</td>
+                <td style="${estiloCeldaMovil} position: sticky; bottom: ${bottomTotales}; z-index: 10; background: #93c5fd; font-weight: bold; color: ${colorNumero(totGanSure)}; border-top: 2px solid #ca8a04;">${totGanSure.toFixed(0)} €</td>
+                <td style="${estiloCeldaMovil} position: sticky; bottom: ${bottomTotales}; z-index: 10; background: #93c5fd; font-weight: bold; color: ${colorNumero(totGanSure2)}; border-top: 2px solid #ca8a04;">${totGanSure2.toFixed(0)} €</td>
+                <td style="${estiloCeldaMovil} position: sticky; bottom: ${bottomTotales}; z-index: 10; background: #93c5fd; font-weight: bold; border-top: 2px solid #ca8a04;">0 € / 0 €</td>
+                <td style="${estiloCeldaMovil} position: sticky; bottom: ${bottomTotales}; z-index: 10; background: #93c5fd; font-weight: bold; border-top: 2px solid #ca8a04;">${pctTotSure.toFixed(1)}%</td>
+                <td style="${estiloCeldaMovil} position: sticky; bottom: ${bottomTotales}; z-index: 10; background: #d8b4fe; font-weight: bold; border-top: 2px solid #ca8a04;">${totVolHib.toFixed(0)} €</td>
+                <td style="${estiloCeldaMovil} position: sticky; bottom: ${bottomTotales}; z-index: 10; background: #d8b4fe; font-weight: bold; color: ${colorNumero(totGanHib)}; border-top: 2px solid #ca8a04;">${totGanHib.toFixed(0)} €</td>
+                <td style="${estiloCeldaMovil} position: sticky; bottom: ${bottomTotales}; z-index: 10; background: #d8b4fe; font-weight: bold; color: ${colorNumero(totGanHib2)}; border-top: 2px solid #ca8a04;">${totGanHib2.toFixed(0)} €</td>
+                <td style="${estiloCeldaMovil} position: sticky; bottom: ${bottomTotales}; z-index: 10; background: #d8b4fe; font-weight: bold; border-top: 2px solid #ca8a04;">0 € / 0 €</td>
+                <td style="${estiloCeldaMovil} position: sticky; bottom: ${bottomTotales}; z-index: 10; background: #d8b4fe; font-weight: bold; border-top: 2px solid #ca8a04;">${pctTotHib.toFixed(1)}%</td>
+                <td style="${estiloCeldaMovil} position: sticky; bottom: ${bottomTotales}; z-index: 10; background: #a7f3d0; font-weight: bold; border-top: 2px solid #ca8a04;">${totVolVal.toFixed(0)} €</td>
+                <td style="${estiloCeldaMovil} position: sticky; bottom: ${bottomTotales}; z-index: 10; background: #a7f3d0; font-weight: bold; color: ${colorNumero(totGanVal)}; border-top: 2px solid #ca8a04;">${totGanVal.toFixed(0)} €</td>
+                <td style="${estiloCeldaMovil} position: sticky; bottom: ${bottomTotales}; z-index: 10; background: #a7f3d0; font-weight: bold; border-top: 2px solid #ca8a04;">${pctTotVal.toFixed(1)}%</td>
+                <td style="${estiloCeldaMovil} position: sticky; bottom: ${bottomTotales}; z-index: 10; background: #fde047; font-weight: bold; color: ${colorNumero(totIrpf)}; border-top: 2px solid #ca8a04;">${totIrpf.toFixed(0)} €</td>
               </tr>
               ${filaPropuestaHtml}
             </tfoot>
@@ -851,7 +972,7 @@
           });
           cont.innerHTML = `
             <div class="card" style="margin-top: 20px; overflow-x: auto; background: #fffbeb; color: #1f2937; border: 1px solid #fde68a;">
-              <h3 style="margin-bottom: 15px; font-size: 0.9rem; color: #1f2937;">Detalle analítico por Casa de Apuestas</h3>
+              <h3 style="margin-bottom: 15px; font-size: 0.9rem; color: #1f2937;">Análisis por casas de apuestas</h3>
               <table>
                 <thead>
                   <tr>
@@ -888,6 +1009,9 @@
 
   async function cargarDashboardAdmin() {
     if (!esRolAdminReal() || typeof db === 'undefined') return;
+
+    asegurarEstilosMovilAdmin();
+    compactarFiltroFechasMovilAdmin();
 
     const perfilAdmin = obtenerPerfilSesion();
     const perfilesDisponibles = await listarPerfilesAdmin(perfilAdmin);
@@ -972,6 +1096,10 @@
 
     actualizarSidebarAdmin(apuestasAdminSinPropuesta, apuestasPropuesta, mapaCasas);
   }
+
+  window.addEventListener('resize', () => {
+    compactarFiltroFechasMovilAdmin();
+  });
 
   if (esRolAdminReal()) {
     window.loadDashboard = cargarDashboardAdmin;
