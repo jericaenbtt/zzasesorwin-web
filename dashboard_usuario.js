@@ -31,6 +31,109 @@
       .replace(/'/g, '&#39;');
   }
 
+  function asegurarEstilosMovilUsuario() {
+    if (esRolAdmin()) return;
+    if (document.getElementById('estilosMovilDashboardUsuario')) return;
+
+    const style = document.createElement('style');
+    style.id = 'estilosMovilDashboardUsuario';
+    style.textContent = `
+      @media (max-width: 640px) {
+        body:not(.es-admin) #dashFiltroDesde,
+        body:not(.es-admin) #dashFiltroHasta {
+          min-width: 0 !important;
+          width: auto !important;
+          flex: 1 1 0 !important;
+          padding: 4px 5px !important;
+          font-size: 0.7rem !important;
+        }
+
+        body:not(.es-admin) #dashFiltroDesde {
+          closest,
+        }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function compactarFiltroFechasMovil() {
+    if (esRolAdmin()) return;
+    const desde = document.getElementById('dashFiltroDesde');
+    const hasta = document.getElementById('dashFiltroHasta');
+    if (!desde && !hasta) return;
+
+    const ref = desde || hasta;
+    let contenedor = ref.closest('form, .filtros, .filter-bar, .filters, .toolbar, .card, .panel');
+    if (!contenedor || contenedor.id === 'app-container') {
+      let cand = ref.parentElement;
+      for (let i = 0; i < 4 && cand && cand.parentElement; i++) {
+        if (hasta && cand.contains(hasta)) {
+          contenedor = cand;
+          break;
+        }
+        cand = cand.parentElement;
+      }
+    }
+    if (!contenedor) return;
+
+    if (window.innerWidth <= 640) {
+      contenedor.dataset.filtroCompactadoMovil = '1';
+      contenedor.style.display = 'flex';
+      contenedor.style.flexDirection = 'row';
+      contenedor.style.flexWrap = 'nowrap';
+      contenedor.style.alignItems = 'center';
+      contenedor.style.justifyContent = 'space-between';
+      contenedor.style.gap = '4px';
+      contenedor.style.padding = '8px 8px';
+      contenedor.style.overflowX = 'auto';
+
+      contenedor.querySelectorAll('label').forEach(lbl => {
+        lbl.style.fontSize = '0.68rem';
+        lbl.style.whiteSpace = 'nowrap';
+        lbl.style.margin = '0';
+      });
+
+      [desde, hasta].forEach(inp => {
+        if (!inp) return;
+        inp.style.minWidth = '0';
+        inp.style.width = 'auto';
+        inp.style.maxWidth = '106px';
+        inp.style.flex = '1 1 0';
+        inp.style.padding = '4px 4px';
+        inp.style.fontSize = '0.68rem';
+        inp.style.margin = '0';
+      });
+
+      contenedor.querySelectorAll('button').forEach(btn => {
+        btn.style.padding = '4px 7px';
+        btn.style.fontSize = '0.68rem';
+        btn.style.whiteSpace = 'nowrap';
+        btn.style.flexShrink = '0';
+        btn.style.margin = '0';
+      });
+    } else if (contenedor.dataset.filtroCompactadoMovil === '1') {
+      contenedor.style.display = '';
+      contenedor.style.flexDirection = '';
+      contenedor.style.flexWrap = '';
+      contenedor.style.alignItems = '';
+      contenedor.style.justifyContent = '';
+      contenedor.style.gap = '';
+      contenedor.style.padding = '';
+      contenedor.style.overflowX = '';
+
+      [desde, hasta].forEach(inp => {
+        if (!inp) return;
+        inp.style.minWidth = '';
+        inp.style.width = '';
+        inp.style.maxWidth = '';
+        inp.style.flex = '';
+        inp.style.padding = '';
+        inp.style.fontSize = '';
+        inp.style.margin = '';
+      });
+    }
+  }
+
   function esValorVerdaderoCheck(val) {
     return (
       val === true ||
@@ -346,6 +449,7 @@
     const contenedor = document.getElementById('tablaCasasRendimiento');
     if (!contenedor) return;
 
+    const esMovil = window.innerWidth <= 640;
     const perfil = obtenerPerfilActivo();
     const perfilId = perfil && perfil.id ? perfil.id : 'default';
 
@@ -424,6 +528,14 @@
     let totBeneficio = 0;
     let filasHtml = '';
 
+    const estiloCeldaCasa = esMovil
+      ? 'position: sticky; left: 0; background: #fffdf2; font-weight: bold; z-index: 20; color: #1f2937; max-width: 78px; width: 78px; padding: 6px 5px; font-size: clamp(0.64rem, 2.2vw, 0.74rem);'
+      : 'position: sticky; left: 0; background: #fffdf2; font-weight: bold; z-index: 20; color: #1f2937;';
+
+    const estiloCeldaDato = esMovil
+      ? 'padding: 6px 5px; font-size: clamp(0.64rem, 2.2vw, 0.74rem);'
+      : '';
+
     listaFilasData.forEach((item, idx) => {
       totSaldo += item.saldoCasa;
       totEnJuego += item.enJuego;
@@ -433,22 +545,28 @@
       const esPrimera = idx === 0;
       const esUltima = idx === listaFilasData.length - 1;
 
+      const flechasHtml = esMovil
+        ? ''
+        : `
+          <span style="display: inline-flex; gap: 3px;">
+            <button type="button" onclick="moverCasaHorizontalUsuario('${escaparHtml(item.key)}', -1)" ${esPrimera ? 'disabled' : ''} title="Subir posición" style="background: #fef08a; color: #713f12; border: 1px solid #eab308; border-radius: 3px; padding: 1px 5px; font-size: 0.7rem; cursor: ${esPrimera ? 'not-allowed' : 'pointer'}; opacity: ${esPrimera ? '0.35' : '1'};">▲</button>
+            <button type="button" onclick="moverCasaHorizontalUsuario('${escaparHtml(item.key)}', 1)" ${esUltima ? 'disabled' : ''} title="Bajar posición" style="background: #fef08a; color: #713f12; border: 1px solid #eab308; border-radius: 3px; padding: 1px 5px; font-size: 0.7rem; cursor: ${esUltima ? 'not-allowed' : 'pointer'}; opacity: ${esUltima ? '0.35' : '1'};">▼</button>
+          </span>
+        `;
+
       filasHtml += `
         <tr data-casa-key="${escaparHtml(item.key)}" style="background: #fffdf2; color: #1f2937;">
-          <td style="position: sticky; left: 0; background: #fffdf2; font-weight: bold; z-index: 20; color: #1f2937;">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-              <span>${escaparHtml(item.nombre)}</span>
-              <span style="display: inline-flex; gap: 3px;">
-                <button type="button" onclick="moverCasaHorizontalUsuario('${escaparHtml(item.key)}', -1)" ${esPrimera ? 'disabled' : ''} title="Subir posición" style="background: #fef08a; color: #713f12; border: 1px solid #eab308; border-radius: 3px; padding: 1px 5px; font-size: 0.7rem; cursor: ${esPrimera ? 'not-allowed' : 'pointer'}; opacity: ${esPrimera ? '0.35' : '1'};">▲</button>
-                <button type="button" onclick="moverCasaHorizontalUsuario('${escaparHtml(item.key)}', 1)" ${esUltima ? 'disabled' : ''} title="Bajar posición" style="background: #fef08a; color: #713f12; border: 1px solid #eab308; border-radius: 3px; padding: 1px 5px; font-size: 0.7rem; cursor: ${esUltima ? 'not-allowed' : 'pointer'}; opacity: ${esUltima ? '0.35' : '1'};">▼</button>
-              </span>
+          <td style="${estiloCeldaCasa}">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0;">
+              <span title="${escaparHtml(item.nombre)}" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block;">${escaparHtml(item.nombre)}</span>
+              ${flechasHtml}
             </div>
           </td>
-          <td style="font-weight: bold; color: ${item.saldoCasa >= 0 ? '#15803d' : '#b91c1c'};">${item.saldoCasa.toFixed(0)} €</td>
-          <td>${item.enJuego.toFixed(0)} €</td>
-          <td style="background: rgba(20, 184, 166, 0.12); color: #1f2937;">${item.volCasa.toFixed(0)} €</td>
-          <td style="background: rgba(20, 184, 166, 0.12); color: ${item.benCasa >= 0 ? '#15803d' : '#b91c1c'};">${item.benCasa.toFixed(0)} €</td>
-          <td style="background: rgba(20, 184, 166, 0.12); color: #1f2937;">${item.pctCasa.toFixed(1)}%</td>
+          <td style="${estiloCeldaDato} font-weight: bold; color: ${item.saldoCasa >= 0 ? '#15803d' : '#b91c1c'};">${item.saldoCasa.toFixed(0)} €</td>
+          <td style="${estiloCeldaDato}">${item.enJuego.toFixed(0)} €</td>
+          <td style="${estiloCeldaDato} background: rgba(20, 184, 166, 0.12); color: #1f2937;">${item.volCasa.toFixed(0)} €</td>
+          <td style="${estiloCeldaDato} background: rgba(20, 184, 166, 0.12); color: ${item.benCasa >= 0 ? '#15803d' : '#b91c1c'};">${item.benCasa.toFixed(0)} €</td>
+          <td style="${estiloCeldaDato} background: rgba(20, 184, 166, 0.12); color: #1f2937;">${item.pctCasa.toFixed(1)}%</td>
         </tr>
       `;
     });
@@ -464,31 +582,31 @@
     const totPct = totVolumen > 0 ? (totBeneficio / totVolumen) * 100 : 0;
 
     contenedor.innerHTML = `
-      <div class="card" style="margin-top: 20px; overflow-x: auto; background: #fffbeb; color: #1f2937; border: 1px solid #fde68a;">
-        <h3 style="margin-bottom: 15px; font-size: 0.9rem; color: #1f2937;">
-          Detalle analítico por Casa de Apuestas
+      <div class="card" style="margin-top: 20px; overflow-x: auto; background: #fffbeb; color: #1f2937; border: 1px solid #fde68a; padding: ${esMovil ? '10px 8px' : ''};">
+        <h3 style="margin-bottom: 12px; font-size: ${esMovil ? '0.82rem' : '0.9rem'}; color: #1f2937;">
+          Análisis por casa de apuestas
         </h3>
         <div class="table-container" style="max-height: 500px; overflow-y: auto; position: relative;">
-          <table style="font-size: 0.75rem; white-space: nowrap; border-collapse: separate; border-spacing: 0;">
+          <table style="font-size: ${esMovil ? 'clamp(0.64rem, 2.2vw, 0.74rem)' : '0.75rem'}; white-space: nowrap; border-collapse: separate; border-spacing: 0; width: 100%;">
             <thead>
               <tr>
-                <th style="position: sticky; top: 0; left: 0; background: #fef08a; color: #713f12; z-index: 30;">Casa</th>
-                <th style="position: sticky; top: 0; background: #fef08a; color: #713f12; z-index: 15;">Saldo (€)</th>
-                <th style="position: sticky; top: 0; background: #fef08a; color: #713f12; z-index: 15;">En juego (€)</th>
-                <th style="position: sticky; top: 0; background: #99f6e4; color: #134e4a; z-index: 15;">Volumen</th>
-                <th style="position: sticky; top: 0; background: #99f6e4; color: #134e4a; z-index: 15;">Beneficio</th>
-                <th style="position: sticky; top: 0; background: #99f6e4; color: #134e4a; z-index: 15;">%Beneficio</th>
+                <th style="position: sticky; top: 0; left: 0; background: #fef08a; color: #713f12; z-index: 30; ${esMovil ? 'max-width: 78px; width: 78px; padding: 6px 5px;' : ''}">Casa</th>
+                <th style="position: sticky; top: 0; background: #fef08a; color: #713f12; z-index: 15; ${esMovil ? 'padding: 6px 5px;' : ''}">Saldo (€)</th>
+                <th style="position: sticky; top: 0; background: #fef08a; color: #713f12; z-index: 15; ${esMovil ? 'padding: 6px 5px;' : ''}">En juego (€)</th>
+                <th style="position: sticky; top: 0; background: #99f6e4; color: #134e4a; z-index: 15; ${esMovil ? 'padding: 6px 5px;' : ''}">Volumen</th>
+                <th style="position: sticky; top: 0; background: #99f6e4; color: #134e4a; z-index: 15; ${esMovil ? 'padding: 6px 5px;' : ''}">Beneficio</th>
+                <th style="position: sticky; top: 0; background: #99f6e4; color: #134e4a; z-index: 15; ${esMovil ? 'padding: 6px 5px;' : ''}">%Beneficio</th>
               </tr>
             </thead>
             <tbody>${filasHtml}</tbody>
             <tfoot>
               <tr>
-                <td style="position: sticky; left: 0; bottom: 0; z-index: 25; background: #facc15; font-weight: bold; color: #1f2937; border-top: 2px solid #ca8a04;">TOTALES</td>
-                <td style="position: sticky; bottom: 0; z-index: 8; background: #fde047; font-weight: bold; color: ${totSaldo >= 0 ? '#15803d' : '#b91c1c'}; border-top: 2px solid #ca8a04;">${totSaldo.toFixed(0)} €</td>
-                <td style="position: sticky; bottom: 0; z-index: 8; background: #fde047; font-weight: bold; color: #1f2937; border-top: 2px solid #ca8a04;">${totEnJuego.toFixed(0)} €</td>
-                <td style="position: sticky; bottom: 0; z-index: 8; background: #a7f3d0; font-weight: bold; color: #1f2937; border-top: 2px solid #ca8a04;">${totVolumen.toFixed(0)} €</td>
-                <td style="position: sticky; bottom: 0; z-index: 8; background: #a7f3d0; font-weight: bold; color: ${totBeneficio >= 0 ? '#15803d' : '#b91c1c'}; border-top: 2px solid #ca8a04;">${totBeneficio.toFixed(0)} €</td>
-                <td style="position: sticky; bottom: 0; z-index: 8; background: #a7f3d0; font-weight: bold; color: #1f2937; border-top: 2px solid #ca8a04;">${totPct.toFixed(1)}%</td>
+                <td style="position: sticky; left: 0; bottom: 0; z-index: 25; background: #facc15; font-weight: bold; color: #1f2937; border-top: 2px solid #ca8a04; ${esMovil ? 'max-width: 78px; width: 78px; padding: 6px 5px;' : ''}">TOTALES</td>
+                <td style="position: sticky; bottom: 0; z-index: 8; background: #fde047; font-weight: bold; color: ${totSaldo >= 0 ? '#15803d' : '#b91c1c'}; border-top: 2px solid #ca8a04; ${esMovil ? 'padding: 6px 5px;' : ''}">${totSaldo.toFixed(0)} €</td>
+                <td style="position: sticky; bottom: 0; z-index: 8; background: #fde047; font-weight: bold; color: #1f2937; border-top: 2px solid #ca8a04; ${esMovil ? 'padding: 6px 5px;' : ''}">${totEnJuego.toFixed(0)} €</td>
+                <td style="position: sticky; bottom: 0; z-index: 8; background: #a7f3d0; font-weight: bold; color: #1f2937; border-top: 2px solid #ca8a04; ${esMovil ? 'padding: 6px 5px;' : ''}">${totVolumen.toFixed(0)} €</td>
+                <td style="position: sticky; bottom: 0; z-index: 8; background: #a7f3d0; font-weight: bold; color: ${totBeneficio >= 0 ? '#15803d' : '#b91c1c'}; border-top: 2px solid #ca8a04; ${esMovil ? 'padding: 6px 5px;' : ''}">${totBeneficio.toFixed(0)} €</td>
+                <td style="position: sticky; bottom: 0; z-index: 8; background: #a7f3d0; font-weight: bold; color: #1f2937; border-top: 2px solid #ca8a04; ${esMovil ? 'padding: 6px 5px;' : ''}">${totPct.toFixed(1)}%</td>
               </tr>
             </tfoot>
           </table>
@@ -506,6 +624,9 @@
 
   async function cargarDatosDashboardUsuario(reintentos = 0) {
     if (esRolAdmin()) return;
+
+    asegurarEstilosMovilUsuario();
+    compactarFiltroFechasMovil();
 
     if (typeof db === 'undefined') {
       if (reintentos < 10) {
@@ -630,6 +751,10 @@
       console.error('Error inesperado en cargarDatosDashboardUsuario:', err);
     }
   }
+
+  window.addEventListener('resize', () => {
+    compactarFiltroFechasMovil();
+  });
 
   window.loadDashboard = cargarDatosDashboardUsuario;
   window.loadDashboardTablaCentral = cargarDatosDashboardUsuario;
