@@ -12,7 +12,7 @@ var idsCasasPropuesta = [];
 var perfilesApuestasMap = {};
 var usuariosSeleccionadosApuestasFiltro = []; // array de perfil_id (string)
 var filasConcatenadasUsuarioMap = {};       // idFilaVirtual -> { origenAdmin, registroUsuario, tieneRegistroUsuario }
-var textosInfoCamposUsuarioMap = {};        // clave -> { campo, texto }
+var detallesRegistroUsuarioMap = {};        // filaIdStr -> { evento, liga, mercado, qMinima, libre }
 
 function obtenerPerfilApuesta() {
   if (window.appState?.perfil?.id) return window.appState.perfil;
@@ -43,23 +43,37 @@ function esMovilApuestas() {
   return typeof window !== 'undefined' && window.innerWidth <= 640;
 }
 
-window.mostrarInfoCampoUsuario = function (campo, filaIdStr) {
-  const idEl = `${campo}_${filaIdStr}`;
+function leerValorActualElemento(idEl, fallback) {
   const el = document.getElementById(idEl);
-  const textoActual = el ? String(el.value || '').trim() : '';
-  const clave = `${filaIdStr}__${campo}`;
-  const textoFinal = textoActual || (textosInfoCamposUsuarioMap[clave]?.texto || '');
-  const etiquetaCampo = {
-    evento: 'Evento',
-    liga: 'Liga',
-    mercado: 'Mercado'
-  }[campo] || campo;
+  if (el && el.value !== undefined && el.value !== null && String(el.value).trim() !== '') {
+    return String(el.value).trim();
+  }
+  return fallback !== undefined && fallback !== null ? String(fallback).trim() : '';
+}
 
-  const existente = document.getElementById('modalInfoCampoUsuario');
+window.mostrarDetalleRegistroUsuario = function (filaIdStr) {
+  const idStr = String(filaIdStr);
+  const base = detallesRegistroUsuarioMap[idStr] || {};
+
+  const eventoVal = leerValorActualElemento(`evento_${idStr}`, base.evento);
+  const ligaVal = leerValorActualElemento(`liga_${idStr}`, base.liga);
+  const mercadoVal = leerValorActualElemento(`mercado_${idStr}`, base.mercado);
+  const qMinimaVal = leerValorActualElemento(`cuota_${idStr}`, base.qMinima);
+  const libreVal = leerValorActualElemento(`libre_${idStr}`, base.libre);
+
+  const lineas = [
+    `Evento: ${eventoVal || '(vacío)'}`,
+    `Liga: ${ligaVal || '(vacío)'}`,
+    `Mercado: ${mercadoVal || '(vacío)'}`,
+    `Q_mínima: ${qMinimaVal || '(vacío)'}`,
+    `Libre: ${libreVal || '(vacío)'}`
+  ].join('\n');
+
+  const existente = document.getElementById('modalDetalleRegistroUsuario');
   if (existente) existente.remove();
 
   const overlay = document.createElement('div');
-  overlay.id = 'modalInfoCampoUsuario';
+  overlay.id = 'modalDetalleRegistroUsuario';
   overlay.style.cssText = [
     'position: fixed;',
     'inset: 0;',
@@ -77,19 +91,19 @@ window.mostrarInfoCampoUsuario = function (campo, filaIdStr) {
     'color: #0f172a;',
     'border: 2px solid #0ea5e9;',
     'border-radius: 12px;',
-    'max-width: 440px;',
+    'max-width: 460px;',
     'width: 100%;',
     'padding: 16px 18px;',
     'box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);'
   ].join(' ');
 
   const titulo = document.createElement('div');
-  titulo.style.cssText = 'font-weight: 700; font-size: 0.9rem; color: #0369a1; margin-bottom: 8px;';
-  titulo.textContent = `Detalle de ${etiquetaCampo}`;
+  titulo.style.cssText = 'font-weight: 700; font-size: 0.95rem; color: #0369a1; margin-bottom: 10px;';
+  titulo.textContent = 'Detalle del registro';
 
   const cuerpo = document.createElement('div');
-  cuerpo.style.cssText = 'font-size: 0.88rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word; margin-bottom: 14px; color: #1e293b;';
-  cuerpo.textContent = textoFinal || '(Sin contenido registrado)';
+  cuerpo.style.cssText = 'font-size: 0.88rem; line-height: 1.55; white-space: pre-line; word-break: break-word; margin-bottom: 14px; color: #1e293b;';
+  cuerpo.textContent = lineas;
 
   const btnCerrar = document.createElement('button');
   btnCerrar.type = 'button';
@@ -118,14 +132,11 @@ window.mostrarInfoCampoUsuario = function (campo, filaIdStr) {
   document.body.appendChild(overlay);
 };
 
-function construirCampoConBotonInfo(campo, filaIdStr, valorTexto, estiloInput, disabledAttr) {
-  const clave = `${filaIdStr}__${campo}`;
-  textosInfoCamposUsuarioMap[clave] = { campo, texto: valorTexto || '' };
-
+function construirEventoConBotonInfo(filaIdStr, eventoTexto, estiloInput, disabledAttr) {
   return `
     <div style="display: flex; align-items: center; gap: 3px; min-width: 0;">
-      <input type="text" id="${campo}_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(valorTexto)}" title="${escaparHtmlApuesta(valorTexto)}" style="${estiloInput}" ${disabledAttr}>
-      <button type="button" onclick="mostrarInfoCampoUsuario('${campo}', '${escaparHtmlApuesta(filaIdStr)}')" title="Ver ${campo} completo" style="flex-shrink: 0; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid #0284c7; background: #e0f2fe; color: #0369a1; font-size: 0.68rem; font-weight: 800; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">i</button>
+      <input type="text" id="evento_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(eventoTexto)}" title="${escaparHtmlApuesta(eventoTexto)}" style="${estiloInput}" ${disabledAttr}>
+      <button type="button" onclick="mostrarDetalleRegistroUsuario('${escaparHtmlApuesta(filaIdStr)}')" title="Detalle del registro" style="flex-shrink: 0; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid #0284c7; background: #e0f2fe; color: #0369a1; font-size: 0.68rem; font-weight: 800; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">i</button>
     </div>
   `;
 }
@@ -1226,7 +1237,7 @@ async function loadApuestas() {
   const tbody = document.getElementById('tablaApuestasBody');
   if (!tbody) return;
 
-  textosInfoCamposUsuarioMap = {};
+  detallesRegistroUsuarioMap = {};
   ajustarControlesSuperioresApuestasMovil();
   filasConcatenadasUsuarioMap = {};
   const spanCols = esAdmin ? 20 : 16;
@@ -1488,7 +1499,6 @@ async function loadApuestas() {
       const origenAdmin = row.origenAdmin || row;
       const regUsuario = row.registroUsuario || (esConc ? null : row);
 
-      // Alto contraste entre filas pares e impares ("Amanecer Coral & Turquesa")
       const esFilaPar = idxFila % 2 === 1;
       const celdaPropuesta = esFilaPar
         ? 'background: rgba(234, 88, 12, 0.36);'
@@ -1507,7 +1517,8 @@ async function loadApuestas() {
         : 'background: #ffffff; color: #0f172a; border: 1px solid #0d9488; font-weight: 600;';
 
       const wFecha = movil ? '86px' : '118px';
-      const wTextoLargo = movil ? '58px' : '165px';
+      const wEvento = movil ? '58px' : '165px';
+      const wTextoLargo = movil ? '74px' : '175px';
       const wDeporte = movil ? '64px' : '105px';
       const wNumeroCorto = movil ? '60px' : '82px';
       const wCantidad = movil ? '68px' : '92px';
@@ -1538,6 +1549,14 @@ async function loadApuestas() {
         : 0;
       const libreUserTexto = regUsuario ? (regUsuario.libre || '') : '';
       const freebetChecked = regUsuario ? obtenerEstadoFreeBetFila(regUsuario) : false;
+
+      detallesRegistroUsuarioMap[filaIdStr] = {
+        evento: eventoTexto,
+        liga: ligaTexto,
+        mercado: mercadoTexto,
+        qMinima: cuotaMinimaValor !== '' ? String(cuotaMinimaValor) : '',
+        libre: libreUserTexto
+      };
 
       const casasUsuarioDisponibles = Object.entries(mapaCasas).filter(([, nom]) => nom !== 'Propuesta');
       let opcionesCasaHtml = `<option value="" style="background:#ffffff; color:#0f172a;">-- Casa --</option>`;
@@ -1571,9 +1590,9 @@ async function loadApuestas() {
               ${opcionesCasaHtml}
             </select>
           </td>
-          <td style="${celdaPropuesta}">${construirCampoConBotonInfo('evento', filaIdStr, eventoTexto, `width:${wTextoLargo}; ${inputPropuesta}`, 'disabled')}</td>
-          <td style="${celdaPropuesta}">${construirCampoConBotonInfo('liga', filaIdStr, ligaTexto, `width:${wTextoLargo}; ${inputPropuesta}`, 'disabled')}</td>
-          <td style="${celdaPropuesta}">${construirCampoConBotonInfo('mercado', filaIdStr, mercadoTexto, `width:${wTextoLargo}; ${inputPropuesta}`, 'disabled')}</td>
+          <td style="${celdaPropuesta}">${construirEventoConBotonInfo(filaIdStr, eventoTexto, `width:${wEvento}; ${inputPropuesta}`, 'disabled')}</td>
+          <td style="${celdaPropuesta}"><input type="text" id="liga_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(ligaTexto)}" title="${escaparHtmlApuesta(ligaTexto)}" style="width:${wTextoLargo}; ${inputPropuesta}" disabled></td>
+          <td style="${celdaPropuesta}"><input type="text" id="mercado_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(mercadoTexto)}" title="${escaparHtmlApuesta(mercadoTexto)}" style="width:${wTextoLargo}; ${inputPropuesta}" disabled></td>
           <td style="${celdaPropuesta}"><input type="text" id="deporte_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(deporteTexto)}" style="width:${wDeporte}; ${inputPropuesta}" disabled></td>
           <td style="${celdaPropuesta}"><input type="text" id="cuota_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(cuotaMinimaValor)}" style="width:${wNumeroCorto}; ${inputPropuesta}" disabled></td>
           <td style="${celdaUsuario}"><input type="number" step="0.001" id="q_found_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(qFoundUserValor)}" style="width:${wNumeroCorto}; ${inputUsuario}" oninput="recalcularBeneficioConcatenado('${escaparHtmlApuesta(filaIdStr)}')" disabled></td>
