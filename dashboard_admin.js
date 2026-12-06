@@ -44,6 +44,31 @@
     return obtenerNombreCasaApuesta(apuesta, mapaCasas).toLowerCase() === 'propuesta';
   }
 
+  function esApuestaResueltaAdmin(apuesta) {
+    if (!apuesta) return false;
+    const res = String(apuesta.resultado ?? '').trim().toUpperCase();
+    return Boolean(res && res !== 'SIN RESULTADO' && res !== '--');
+  }
+
+  function actualizarEtiquetaTarjetaAdmin(elValor, textoObjetivo, textosAnteriores) {
+    if (!elValor) return;
+    const tarjeta = elValor.closest('.card, .kpi-card, .metric-card, .stat-card') || elValor.parentElement;
+    if (!tarjeta) return;
+
+    const listaPosibles = (textosAnteriores || []).map(t => String(t).trim().toLowerCase());
+    listaPosibles.push(String(textoObjetivo).trim().toLowerCase());
+
+    const candidatos = tarjeta.querySelectorAll('h2, h3, h4, p, span, div, label');
+    for (const nodo of candidatos) {
+      if (nodo === elValor || nodo.contains(elValor)) continue;
+      const txt = (nodo.textContent || '').trim().toLowerCase();
+      if (listaPosibles.includes(txt)) {
+        nodo.textContent = textoObjetivo;
+        break;
+      }
+    }
+  }
+
   function obtenerCuotaEfectivaApuesta(apuesta, esPropuesta) {
     if (!esPropuesta) {
       return parseFloat(apuesta.cuota) || 0;
@@ -730,7 +755,7 @@
     `;
   }
 
-  function actualizarSidebarAdmin(apuestasAdminGlobal, apuestasPropuesta, mapaCasas = {}) {
+  function actualizarSidebarAdmin(apuestasAdminSinPropuesta, apuestasPropuesta, mapaCasas = {}) {
     const sidebar = document.getElementById('sidebar-historico');
     if (!sidebar) return;
 
@@ -747,7 +772,7 @@
     }
 
     wrapper.innerHTML =
-      construirHtmlResumenMensualColapsable(apuestasAdminGlobal, 'Resumen Mensual', 'admin_main', mapaCasas) +
+      construirHtmlResumenMensualColapsable(apuestasAdminSinPropuesta, 'Resumen Mensual', 'admin_main', mapaCasas) +
       construirHtmlResumenMensualColapsable(apuestasPropuesta, 'Resumen Mensual — Propuesta', 'admin_prop', mapaCasas);
   }
 
@@ -778,19 +803,27 @@
       const transUsr = (!resTr.error && Array.isArray(resTr.data)) ? resTr.data : [];
 
       const apuestasSinProp = apuestasUsr.filter(ap => !esCasaPropuesta(ap, mapaCasas));
+      const apuestasResueltasSinProp = apuestasSinProp.filter(r => esApuestaResueltaAdmin(r));
       const benTot = apuestasSinProp.reduce((acc, r) => acc + (parseFloat(r.beneficio) || 0), 0);
-      const volTot = apuestasSinProp.reduce((acc, r) => acc + (parseFloat(r.cantidad) || 0), 0);
-      const numTot = apuestasSinProp.length;
+      const capResuelto = apuestasResueltasSinProp.reduce((acc, r) => acc + (parseFloat(r.cantidad) || 0), 0);
+      const numResueltos = apuestasResueltasSinProp.length;
 
       const elBen = document.getElementById('totBeneficio');
       const elVol = document.getElementById('totVolumen');
       const elAps = document.getElementById('totApuestas');
       if (elBen) {
+        actualizarEtiquetaTarjetaAdmin(elBen, 'BENEFICIO TOTAL', ['BENEFICIO TOTAL']);
         elBen.textContent = benTot.toFixed(0) + ' €';
         elBen.style.color = colorNumero(benTot, false);
       }
-      if (elVol) elVol.textContent = volTot.toFixed(0) + ' €';
-      if (elAps) elAps.textContent = String(numTot);
+      if (elVol) {
+        actualizarEtiquetaTarjetaAdmin(elVol, 'CAPITAL RESUELTO', ['VOLUMEN APOSTADO']);
+        elVol.textContent = capResuelto.toFixed(0) + ' €';
+      }
+      if (elAps) {
+        actualizarEtiquetaTarjetaAdmin(elAps, 'REGISTROS RESUELTOS', ['APUESTAS REGISTRADAS']);
+        elAps.textContent = String(numResueltos);
+      }
 
       if (typeof window.loadDashboard === 'function' && window.loadDashboard !== cargarDashboardAdmin) {
         await window.loadDashboard();
@@ -899,27 +932,34 @@
 
     const apuestasAdminSinPropuesta = apuestasAdminAll.filter(ap => !esCasaPropuesta(ap, mapaCasas));
     const apuestasPropuesta = apuestasAdminAll.filter(ap => esCasaPropuesta(ap, mapaCasas));
+    const apuestasResueltasSinPropuesta = apuestasAdminSinPropuesta.filter(r => esApuestaResueltaAdmin(r));
 
-    const totBeneficio = apuestasAdminAll.reduce(
-      (acc, r) => acc + obtenerBeneficioEfectivoApuesta(r, esCasaPropuesta(r, mapaCasas)),
+    const totBeneficio = apuestasAdminSinPropuesta.reduce(
+      (acc, r) => acc + obtenerBeneficioEfectivoApuesta(r, false),
       0
     );
-    const totVolumen = apuestasAdminAll.reduce((acc, r) => acc + (parseFloat(r.cantidad) || 0), 0);
-    const totApuestas = apuestasAdminAll.length;
+    const capitalResuelto = apuestasResueltasSinPropuesta.reduce(
+      (acc, r) => acc + (parseFloat(r.cantidad) || 0),
+      0
+    );
+    const registrosResueltos = apuestasResueltasSinPropuesta.length;
 
     const elBen = document.getElementById('totBeneficio');
     const elVol = document.getElementById('totVolumen');
     const elAps = document.getElementById('totApuestas');
 
     if (elBen) {
+      actualizarEtiquetaTarjetaAdmin(elBen, 'BENEFICIO TOTAL', ['BENEFICIO TOTAL']);
       elBen.textContent = totBeneficio.toFixed(0) + ' €';
       elBen.style.color = colorNumero(totBeneficio, false);
     }
     if (elVol) {
-      elVol.textContent = totVolumen.toFixed(0) + ' €';
+      actualizarEtiquetaTarjetaAdmin(elVol, 'CAPITAL RESUELTO', ['VOLUMEN APOSTADO']);
+      elVol.textContent = capitalResuelto.toFixed(0) + ' €';
     }
     if (elAps) {
-      elAps.textContent = String(totApuestas);
+      actualizarEtiquetaTarjetaAdmin(elAps, 'REGISTROS RESUELTOS', ['APUESTAS REGISTRADAS']);
+      elAps.textContent = String(registrosResueltos);
     }
 
     renderizarTablaCentralAdmin(
@@ -930,7 +970,7 @@
       perfilAdmin && perfilAdmin.id ? perfilAdmin.id : 'admin'
     );
 
-    actualizarSidebarAdmin(apuestasAdminAll, apuestasPropuesta, mapaCasas);
+    actualizarSidebarAdmin(apuestasAdminSinPropuesta, apuestasPropuesta, mapaCasas);
   }
 
   if (esRolAdminReal()) {
