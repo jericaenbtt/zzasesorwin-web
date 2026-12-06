@@ -591,16 +591,22 @@
     }
   }
 
-  function construirHtmlResumenMensualColapsable(filas, tituloBloque, idPrefijo, mapaCasas = {}, esQMedioUsuario = false) {
+  function construirHtmlResumenMensualColapsable(filas, tituloBloque, idPrefijo, mapaCasas = {}, modoUsuario = 'normal') {
     const diasMap = {};
     (filas || []).forEach(row => {
       if (!row.fecha) return;
       const diaStr = String(row.fecha).substring(0, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(diaStr)) return;
 
-      const beneficio = esQMedioUsuario
-        ? calcularBeneficioPropuestaUsuario(row)
-        : obtenerBeneficioEfectivoApuesta(row, esCasaPropuesta(row, mapaCasas));
+      let beneficio = 0;
+      if (modoUsuario === 'qmedio') {
+        beneficio = calcularBeneficioPropuestaUsuario(row);
+      } else if (modoUsuario === 'usuario_real') {
+        beneficio = parseFloat(row.beneficio) || 0;
+      } else {
+        beneficio = obtenerBeneficioEfectivoApuesta(row, esCasaPropuesta(row, mapaCasas));
+      }
+
       const tipoLimpio = (row.tipo || '').trim().toLowerCase();
       const cantidad = tipoLimpio === 'sure fb' ? 0 : (parseFloat(row.cantidad) || 0);
 
@@ -1333,8 +1339,8 @@
     }
 
     wrapper.innerHTML =
-      construirHtmlResumenMensualColapsable(apuestasAdminSinPropuesta, 'Resumen Mensual', 'admin_main', mapaCasas, false) +
-      construirHtmlResumenMensualColapsable(apuestasPropuesta, 'Resumen Mensual — Propuesta', 'admin_prop', mapaCasas, false);
+      construirHtmlResumenMensualColapsable(apuestasAdminSinPropuesta, 'Resumen Mensual', 'admin_main', mapaCasas, 'normal') +
+      construirHtmlResumenMensualColapsable(apuestasPropuesta, 'Resumen Mensual — Propuesta', 'admin_prop', mapaCasas, 'normal');
   }
 
   function actualizarSidebarUsuarioEnAdmin(apuestasUsuarioSinPropuesta, apuestasQMedioUsuario, mapaCasas = {}) {
@@ -1353,9 +1359,13 @@
       sidebar.appendChild(wrapper);
     }
 
+    const soloApuestasRealesUsuario = (apuestasUsuarioSinPropuesta || []).filter(
+      ap => !esCasaQPerdida(ap, mapaCasas) && !esApuestaDePropuesta(ap, mapaCasas)
+    );
+
     wrapper.innerHTML =
-      construirHtmlResumenMensualColapsable(apuestasUsuarioSinPropuesta, 'Resumen Mensual', 'usr_sel_main', mapaCasas, false) +
-      construirHtmlResumenMensualColapsable(apuestasQMedioUsuario, 'Resumen Mensual Q_medio', 'usr_sel_qmedio', mapaCasas, true);
+      construirHtmlResumenMensualColapsable(soloApuestasRealesUsuario, 'Resumen Mensual', 'usr_sel_main', mapaCasas, 'usuario_real') +
+      construirHtmlResumenMensualColapsable(apuestasQMedioUsuario, 'Resumen Mensual Q_medio', 'usr_sel_qmedio', mapaCasas, 'qmedio');
   }
 
   async function renderizarVistaUsuarioSeleccionado(perfilAdmin, usuarioIdSeleccionado, fechaDesde, fechaHasta, mapaCasas) {
