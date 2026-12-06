@@ -12,6 +12,7 @@ var idsCasasPropuesta = [];
 var perfilesApuestasMap = {};
 var usuariosSeleccionadosApuestasFiltro = []; // array de perfil_id (string)
 var filasConcatenadasUsuarioMap = {};       // idFilaVirtual -> { origenAdmin, registroUsuario, tieneRegistroUsuario }
+var textosInfoCamposUsuarioMap = {};        // clave -> { campo, texto }
 
 function obtenerPerfilApuesta() {
   if (window.appState?.perfil?.id) return window.appState.perfil;
@@ -40,6 +41,93 @@ function escaparHtmlApuesta(str) {
 
 function esMovilApuestas() {
   return typeof window !== 'undefined' && window.innerWidth <= 640;
+}
+
+window.mostrarInfoCampoUsuario = function (campo, filaIdStr) {
+  const idEl = `${campo}_${filaIdStr}`;
+  const el = document.getElementById(idEl);
+  const textoActual = el ? String(el.value || '').trim() : '';
+  const clave = `${filaIdStr}__${campo}`;
+  const textoFinal = textoActual || (textosInfoCamposUsuarioMap[clave]?.texto || '');
+  const etiquetaCampo = {
+    evento: 'Evento',
+    liga: 'Liga',
+    mercado: 'Mercado'
+  }[campo] || campo;
+
+  const existente = document.getElementById('modalInfoCampoUsuario');
+  if (existente) existente.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'modalInfoCampoUsuario';
+  overlay.style.cssText = [
+    'position: fixed;',
+    'inset: 0;',
+    'background: rgba(15, 23, 42, 0.65);',
+    'display: flex;',
+    'align-items: center;',
+    'justify-content: center;',
+    'padding: 16px;',
+    'z-index: 10000;'
+  ].join(' ');
+
+  const caja = document.createElement('div');
+  caja.style.cssText = [
+    'background: #ffffff;',
+    'color: #0f172a;',
+    'border: 2px solid #0ea5e9;',
+    'border-radius: 12px;',
+    'max-width: 440px;',
+    'width: 100%;',
+    'padding: 16px 18px;',
+    'box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);'
+  ].join(' ');
+
+  const titulo = document.createElement('div');
+  titulo.style.cssText = 'font-weight: 700; font-size: 0.9rem; color: #0369a1; margin-bottom: 8px;';
+  titulo.textContent = `Detalle de ${etiquetaCampo}`;
+
+  const cuerpo = document.createElement('div');
+  cuerpo.style.cssText = 'font-size: 0.88rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word; margin-bottom: 14px; color: #1e293b;';
+  cuerpo.textContent = textoFinal || '(Sin contenido registrado)';
+
+  const btnCerrar = document.createElement('button');
+  btnCerrar.type = 'button';
+  btnCerrar.textContent = 'Cerrar';
+  btnCerrar.style.cssText = [
+    'background: #0ea5e9;',
+    'color: #ffffff;',
+    'border: none;',
+    'border-radius: 7px;',
+    'padding: 7px 14px;',
+    'font-size: 0.8rem;',
+    'font-weight: 600;',
+    'cursor: pointer;',
+    'float: right;'
+  ].join(' ');
+  btnCerrar.onclick = () => overlay.remove();
+
+  overlay.onclick = (e) => {
+    if (e.target === overlay) overlay.remove();
+  };
+
+  caja.appendChild(titulo);
+  caja.appendChild(cuerpo);
+  caja.appendChild(btnCerrar);
+  overlay.appendChild(caja);
+  document.body.appendChild(overlay);
+};
+
+function construirCampoConBotonInfo(campo, filaIdStr, valorTexto, estiloInput, disabledAttr) {
+  const clave = `${filaIdStr}__${campo}`;
+  textosInfoCamposUsuarioMap[clave] = { campo, texto: valorTexto || '' };
+
+  return `
+    <div style="display: flex; align-items: center; gap: 3px; min-width: 0;">
+      <input type="text" id="${campo}_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(valorTexto)}" title="${escaparHtmlApuesta(valorTexto)}" style="${estiloInput}" ${disabledAttr}>
+      <button type="button" onclick="mostrarInfoCampoUsuario('${campo}', '${escaparHtmlApuesta(filaIdStr)}')" title="Ver ${campo} completo" style="flex-shrink: 0; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid #0284c7; background: #e0f2fe; color: #0369a1; font-size: 0.68rem; font-weight: 800; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">i</button>
+    </div>
+  `;
 }
 
 function ajustarControlesSuperioresApuestasMovil() {
@@ -205,7 +293,7 @@ function fijarColumnaAccionesYEstilosUsuario() {
   if (!tabla) return;
 
   const movil = esMovilApuestas();
-  tabla.style.fontSize = movil ? 'clamp(0.64rem, 2.1vw, 0.74rem)' : '0.78rem';
+  tabla.style.fontSize = movil ? 'clamp(0.64rem, 2.1vw, 0.74rem)' : '0.8rem';
   tabla.style.borderCollapse = 'separate';
   tabla.style.borderSpacing = '0';
 
@@ -219,19 +307,17 @@ function fijarColumnaAccionesYEstilosUsuario() {
       th.style.background = '#0ea5e9';
       th.style.color = '#ffffff';
       th.style.boxShadow = '2px 0 6px rgba(15, 23, 42, 0.25)';
-      if (movil) {
-        th.style.padding = '5px 4px';
-        th.style.fontSize = '0.65rem';
-      }
-    } else if (movil) {
-      th.style.padding = '5px 5px';
-      th.style.fontSize = '0.65rem';
+      th.style.padding = movil ? '5px 4px' : '7px 8px';
+      th.style.fontSize = movil ? '0.65rem' : '0.76rem';
+    } else {
+      th.style.padding = movil ? '5px 5px' : '7px 8px';
+      th.style.fontSize = movil ? '0.65rem' : '0.76rem';
     }
   });
 
   tabla.querySelectorAll('tbody tr').forEach((tr, rowIdx) => {
-    const esAlterna = rowIdx % 2 === 1;
-    const fondoBaseAcciones = esAlterna ? '#e0f2fe' : '#f0f9ff';
+    const esPar = rowIdx % 2 === 1;
+    const fondoBaseAcciones = esPar ? '#bae6fd' : '#f0f9ff';
 
     const primeraCelda = tr.querySelector('td:first-child');
     if (primeraCelda) {
@@ -239,14 +325,17 @@ function fijarColumnaAccionesYEstilosUsuario() {
       primeraCelda.style.left = '0';
       primeraCelda.style.zIndex = '25';
       primeraCelda.style.background = fondoBaseAcciones;
-      primeraCelda.style.boxShadow = '2px 0 6px rgba(15, 23, 42, 0.22)';
-      primeraCelda.style.padding = movil ? '4px 4px' : '6px 6px';
+      primeraCelda.style.boxShadow = '2px 0 6px rgba(15, 23, 42, 0.24)';
+      primeraCelda.style.padding = movil ? '4px 4px' : '6px 7px';
 
       primeraCelda.querySelectorAll('button').forEach(btn => {
         if (movil) {
           btn.style.padding = '3px 5px';
           btn.style.fontSize = '0.66rem';
           btn.style.lineHeight = '1.1';
+        } else {
+          btn.style.padding = '4px 7px';
+          btn.style.fontSize = '0.75rem';
         }
       });
     }
@@ -260,6 +349,17 @@ function fijarColumnaAccionesYEstilosUsuario() {
           ctrl.style.fontSize = '0.65rem';
           ctrl.style.height = '24px';
           ctrl.style.maxWidth = ctrl.tagName === 'SELECT' ? '82px' : '74px';
+        });
+      });
+    } else {
+      tr.querySelectorAll('td:not(:first-child)').forEach(td => {
+        td.style.padding = '6px 7px';
+        td.style.fontSize = '0.78rem';
+        td.querySelectorAll('input:not([type="checkbox"]), select').forEach(ctrl => {
+          ctrl.style.padding = '4px 6px';
+          ctrl.style.fontSize = '0.78rem';
+          ctrl.style.height = '28px';
+          ctrl.style.maxWidth = '';
         });
       });
     }
@@ -1126,6 +1226,7 @@ async function loadApuestas() {
   const tbody = document.getElementById('tablaApuestasBody');
   if (!tbody) return;
 
+  textosInfoCamposUsuarioMap = {};
   ajustarControlesSuperioresApuestasMovil();
   filasConcatenadasUsuarioMap = {};
   const spanCols = esAdmin ? 20 : 16;
@@ -1292,6 +1393,7 @@ async function loadApuestas() {
     const ayerObj = new Date();
     ayerObj.setDate(ayerObj.getDate() - 1);
     const ayerStr = ayerObj.toISOString().split('T')[0];
+    const movil = esMovilApuestas();
 
     tbody.innerHTML = data.map((row, idxFila) => {
       if (esAdmin) {
@@ -1386,17 +1488,31 @@ async function loadApuestas() {
       const origenAdmin = row.origenAdmin || row;
       const regUsuario = row.registroUsuario || (esConc ? null : row);
 
-      // Paleta "Amanecer Coral & Turquesa" (alegre, luminosa y de alto contraste)
-      const esFilaPar = idxFila % 2 === 0;
+      // Alto contraste entre filas pares e impares ("Amanecer Coral & Turquesa")
+      const esFilaPar = idxFila % 2 === 1;
       const celdaPropuesta = esFilaPar
-        ? 'background: rgba(251, 146, 60, 0.22);'
-        : 'background: rgba(245, 158, 11, 0.28);';
+        ? 'background: rgba(234, 88, 12, 0.36);'
+        : 'background: rgba(251, 146, 60, 0.14);';
       const celdaUsuario = esFilaPar
-        ? 'background: rgba(20, 184, 166, 0.20);'
-        : 'background: rgba(6, 182, 212, 0.24);';
-      const inputPropuesta = 'background: #fff7ed; color: #0f172a; border: 1px solid #fb923c; font-weight: 600;';
-      const inputUsuario = 'background: #f0fdfa; color: #0f172a; border: 1px solid #14b8a6; font-weight: 600;';
-      const selectLegible = 'background: #ffffff; color: #0f172a; border: 1px solid #0d9488; font-weight: 600;';
+        ? 'background: rgba(13, 148, 136, 0.34);'
+        : 'background: rgba(20, 184, 166, 0.13);';
+      const inputPropuesta = esFilaPar
+        ? 'background: #ffedd5; color: #0f172a; border: 1px solid #ea580c; font-weight: 600;'
+        : 'background: #fff7ed; color: #0f172a; border: 1px solid #fb923c; font-weight: 600;';
+      const inputUsuario = esFilaPar
+        ? 'background: #ccfbf1; color: #0f172a; border: 1px solid #0d9488; font-weight: 600;'
+        : 'background: #f0fdfa; color: #0f172a; border: 1px solid #2dd4bf; font-weight: 600;';
+      const selectLegible = esFilaPar
+        ? 'background: #e0f2fe; color: #0f172a; border: 1px solid #0284c7; font-weight: 600;'
+        : 'background: #ffffff; color: #0f172a; border: 1px solid #0d9488; font-weight: 600;';
+
+      const wFecha = movil ? '86px' : '118px';
+      const wTextoLargo = movil ? '58px' : '165px';
+      const wDeporte = movil ? '64px' : '105px';
+      const wNumeroCorto = movil ? '60px' : '82px';
+      const wCantidad = movil ? '68px' : '92px';
+      const wLibre = movil ? '72px' : '145px';
+      const wDiaProp = movil ? '58px' : '78px';
 
       const fechaVisual = formatearFechaHora(origenAdmin.fecha);
       const diaPropVisual = formatearSoloDiaMes(origenAdmin.fecha_click);
@@ -1449,20 +1565,20 @@ async function loadApuestas() {
               ${btnEliminarHtml}
             </div>
           </td>
-          <td style="${celdaPropuesta}"><input type="text" id="fecha_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(fechaVisual)}" style="width:86px; ${inputPropuesta}" disabled></td>
+          <td style="${celdaPropuesta}"><input type="text" id="fecha_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(fechaVisual)}" style="width:${wFecha}; ${inputPropuesta}" disabled></td>
           <td style="${celdaUsuario}">
             <select id="casa_${escaparHtmlApuesta(filaIdStr)}" style="${selectLegible}" disabled>
               ${opcionesCasaHtml}
             </select>
           </td>
-          <td style="${celdaPropuesta}"><input type="text" id="evento_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(eventoTexto)}" title="${escaparHtmlApuesta(eventoTexto)}" style="${inputPropuesta}" disabled></td>
-          <td style="${celdaPropuesta}"><input type="text" id="liga_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(ligaTexto)}" title="${escaparHtmlApuesta(ligaTexto)}" style="${inputPropuesta}" disabled></td>
-          <td style="${celdaPropuesta}"><input type="text" id="mercado_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(mercadoTexto)}" title="${escaparHtmlApuesta(mercadoTexto)}" style="${inputPropuesta}" disabled></td>
-          <td style="${celdaPropuesta}"><input type="text" id="deporte_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(deporteTexto)}" style="${inputPropuesta}" disabled></td>
-          <td style="${celdaPropuesta}"><input type="text" id="cuota_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(cuotaMinimaValor)}" style="width:62px; ${inputPropuesta}" disabled></td>
-          <td style="${celdaUsuario}"><input type="number" step="0.001" id="q_found_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(qFoundUserValor)}" style="width:66px; ${inputUsuario}" oninput="recalcularBeneficioConcatenado('${escaparHtmlApuesta(filaIdStr)}')" disabled></td>
-          <td style="${celdaPropuesta}"><input type="text" id="q_media_${escaparHtmlApuesta(filaIdStr)}" value="${esConc ? escaparHtmlApuesta(qMediaValor) : ''}" style="width:62px; ${inputPropuesta}" disabled></td>
-          <td style="${celdaUsuario}"><input type="number" step="0.01" id="cant_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(cantidadUserValor)}" style="width:70px; ${inputUsuario}" oninput="recalcularBeneficioConcatenado('${escaparHtmlApuesta(filaIdStr)}')" disabled></td>
+          <td style="${celdaPropuesta}">${construirCampoConBotonInfo('evento', filaIdStr, eventoTexto, `width:${wTextoLargo}; ${inputPropuesta}`, 'disabled')}</td>
+          <td style="${celdaPropuesta}">${construirCampoConBotonInfo('liga', filaIdStr, ligaTexto, `width:${wTextoLargo}; ${inputPropuesta}`, 'disabled')}</td>
+          <td style="${celdaPropuesta}">${construirCampoConBotonInfo('mercado', filaIdStr, mercadoTexto, `width:${wTextoLargo}; ${inputPropuesta}`, 'disabled')}</td>
+          <td style="${celdaPropuesta}"><input type="text" id="deporte_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(deporteTexto)}" style="width:${wDeporte}; ${inputPropuesta}" disabled></td>
+          <td style="${celdaPropuesta}"><input type="text" id="cuota_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(cuotaMinimaValor)}" style="width:${wNumeroCorto}; ${inputPropuesta}" disabled></td>
+          <td style="${celdaUsuario}"><input type="number" step="0.001" id="q_found_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(qFoundUserValor)}" style="width:${wNumeroCorto}; ${inputUsuario}" oninput="recalcularBeneficioConcatenado('${escaparHtmlApuesta(filaIdStr)}')" disabled></td>
+          <td style="${celdaPropuesta}"><input type="text" id="q_media_${escaparHtmlApuesta(filaIdStr)}" value="${esConc ? escaparHtmlApuesta(qMediaValor) : ''}" style="width:${wNumeroCorto}; ${inputPropuesta}" disabled></td>
+          <td style="${celdaUsuario}"><input type="number" step="0.01" id="cant_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(cantidadUserValor)}" style="width:${wCantidad}; ${inputUsuario}" oninput="recalcularBeneficioConcatenado('${escaparHtmlApuesta(filaIdStr)}')" disabled></td>
           <td style="${celdaUsuario}">
             <div style="display:flex; flex-direction:column; gap:2px;">
               <span style="font-size:0.68rem; padding:1px 5px; border-radius:4px; background:#fff7ed; color:#9a3412; border:1px solid #fb923c; font-weight:700;">${escaparHtmlApuesta(resAdminTexto)}</span>
@@ -1477,11 +1593,11 @@ async function loadApuestas() {
               <span id="bene_${escaparHtmlApuesta(filaIdStr)}" style="font-size:0.72rem; padding:1px 5px; border-radius:4px; background:#f0fdfa; color:${beneUserNum >= 0 ? '#047857' : '#be123c'}; border:1px solid #14b8a6;">${beneUserNum.toFixed(2)} €</span>
             </div>
           </td>
-          <td style="${celdaUsuario}"><input type="text" id="libre_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(libreUserTexto)}" title="${escaparHtmlApuesta(libreUserTexto)}" style="${inputUsuario}" disabled></td>
+          <td style="${celdaUsuario}"><input type="text" id="libre_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(libreUserTexto)}" title="${escaparHtmlApuesta(libreUserTexto)}" style="width:${wLibre}; ${inputUsuario}" disabled></td>
           <td style="${celdaUsuario} text-align:center;">
             <input type="checkbox" id="freebet_${escaparHtmlApuesta(filaIdStr)}" ${freebetChecked ? 'checked' : ''} title="FreeBet: si está marcado, computa 0 € en 'en juego'" onchange="actualizarEnJuegoFila('${escaparHtmlApuesta(filaIdStr)}')" style="width:15px; height:15px; cursor:pointer; accent-color:#0d9488;" disabled>
           </td>
-          <td style="${celdaPropuesta}"><input type="text" id="fecha_click_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(diaPropVisual)}" style="width:60px; ${inputPropuesta}" disabled></td>
+          <td style="${celdaPropuesta}"><input type="text" id="fecha_click_${escaparHtmlApuesta(filaIdStr)}" value="${escaparHtmlApuesta(diaPropVisual)}" style="width:${wDiaProp}; ${inputPropuesta}" disabled></td>
         </tr>
       `;
     }).join('');
