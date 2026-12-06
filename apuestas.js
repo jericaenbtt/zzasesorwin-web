@@ -13,6 +13,7 @@ var perfilesApuestasMap = {};
 var usuariosSeleccionadosApuestasFiltro = []; // array de perfil_id (string)
 var filasConcatenadasUsuarioMap = {};       // idFilaVirtual -> { origenAdmin, registroUsuario, tieneRegistroUsuario }
 var detallesRegistroUsuarioMap = {};        // filaIdStr -> { evento, liga, mercado, qMinima, libre }
+var observadorBotonesApuestasMovil = null;
 
 function obtenerPerfilApuesta() {
   if (window.appState?.perfil?.id) return window.appState.perfil;
@@ -141,6 +142,60 @@ function construirEventoConBotonInfo(filaIdStr, eventoTexto, estiloInput, disabl
   `;
 }
 
+function aplicarTextoCortoBotonMovil(btn, textoCorto) {
+  if (!btn) return;
+  if (!btn.dataset.textoOriginalApuestas) {
+    const rawOriginal = (btn.textContent || '').trim();
+    if (!/registro manual/i.test(rawOriginal)) {
+      btn.dataset.textoOriginalApuestas = rawOriginal;
+    }
+  }
+
+  if (esMovilApuestas()) {
+    const textoActualLimpio = (btn.textContent || '').replace(/\s+/g, ' ').trim();
+    if (textoActualLimpio !== textoCorto) {
+      const icono = btn.querySelector('i, svg');
+      if (icono) {
+        const clonarIcono = icono.cloneNode(true);
+        btn.innerHTML = '';
+        btn.appendChild(clonarIcono);
+        btn.appendChild(document.createTextNode(' ' + textoCorto));
+      } else {
+        btn.textContent = textoCorto;
+      }
+    }
+    btn.style.flex = '1 1 0';
+    btn.style.minWidth = '0';
+    btn.style.padding = '6px 6px';
+    btn.style.fontSize = '0.68rem';
+    btn.style.whiteSpace = 'nowrap';
+    btn.style.overflow = 'hidden';
+    btn.style.textOverflow = 'ellipsis';
+    btn.style.borderRadius = '8px';
+    btn.style.fontWeight = '600';
+  } else if (btn.dataset.textoOriginalApuestas) {
+    const actualSinEspacios = (btn.textContent || '').replace(/\s+/g, ' ').trim();
+    if (actualSinEspacios !== btn.dataset.textoOriginalApuestas) {
+      const icono = btn.querySelector('i, svg');
+      if (icono) {
+        const clonarIcono = icono.cloneNode(true);
+        btn.innerHTML = '';
+        btn.appendChild(clonarIcono);
+        btn.appendChild(document.createTextNode(' ' + btn.dataset.textoOriginalApuestas));
+      } else {
+        btn.textContent = btn.dataset.textoOriginalApuestas;
+      }
+    }
+    btn.style.flex = '';
+    btn.style.minWidth = '';
+    btn.style.padding = '';
+    btn.style.fontSize = '';
+    btn.style.whiteSpace = '';
+    btn.style.overflow = '';
+    btn.style.textOverflow = '';
+  }
+}
+
 function ajustarControlesSuperioresApuestasMovil() {
   if (esAdminApuesta()) return;
   const seccion = document.getElementById('tab-apuestas');
@@ -221,47 +276,17 @@ function ajustarControlesSuperioresApuestasMovil() {
   }
 
   const botones = Array.from(seccion.querySelectorAll('button'));
-  const btnManual = botones.find(b => /registrar apuesta manualmente|registro manual/i.test((b.textContent || '').trim()));
+  const btnManual = botones.find(b => {
+    const txt = (b.textContent || '').replace(/\s+/g, ' ').trim();
+    const idOrTitle = `${b.id || ''} ${b.title || ''} ${b.getAttribute('onclick') || ''}`;
+    return /registrar apuesta|registro manual|nueva apuesta/i.test(txt) || /nuevaApuesta|registrarApuesta|manual/i.test(idOrTitle);
+  });
   const btnExportar = botones.find(b => /exportar vista|exportar/i.test((b.textContent || '').trim()));
   const btnActualizar = botones.find(b => /^actualizar$/i.test((b.textContent || '').trim()));
 
-  const mapeoTextos = [
-    { btn: btnManual, texto: 'Registro manual' },
-    { btn: btnExportar, texto: 'Exportar' },
-    { btn: btnActualizar, texto: 'Actualizar' }
-  ];
-
-  mapeoTextos.forEach(({ btn, texto }) => {
-    if (!btn) return;
-    if (!btn.dataset.textoOriginalApuestas) {
-      btn.dataset.textoOriginalApuestas = btn.textContent;
-    }
-    if (esMovilApuestas()) {
-      const icono = btn.querySelector('i, svg');
-      if (icono) {
-        const clonarIcono = icono.cloneNode(true);
-        btn.innerHTML = '';
-        btn.appendChild(clonarIcono);
-        btn.appendChild(document.createTextNode(' ' + texto));
-      } else {
-        btn.textContent = texto;
-      }
-      btn.style.flex = '1 1 0';
-      btn.style.minWidth = '0';
-      btn.style.padding = '6px 6px';
-      btn.style.fontSize = '0.68rem';
-      btn.style.whiteSpace = 'nowrap';
-      btn.style.borderRadius = '8px';
-      btn.style.fontWeight = '600';
-    } else if (btn.dataset.textoOriginalApuestas) {
-      btn.textContent = btn.dataset.textoOriginalApuestas;
-      btn.style.flex = '';
-      btn.style.minWidth = '';
-      btn.style.padding = '';
-      btn.style.fontSize = '';
-      btn.style.whiteSpace = '';
-    }
-  });
+  aplicarTextoCortoBotonMovil(btnManual, 'Registro manual');
+  aplicarTextoCortoBotonMovil(btnExportar, 'Exportar');
+  aplicarTextoCortoBotonMovil(btnActualizar, 'Actualizar');
 
   const encontrados = [btnManual, btnExportar, btnActualizar].filter(Boolean);
   if (encontrados.length >= 2) {
@@ -293,6 +318,24 @@ function ajustarControlesSuperioresApuestasMovil() {
       barraBotones.style.marginBottom = '';
       barraBotones.style.width = '';
     }
+  }
+
+  if (!observadorBotonesApuestasMovil && typeof MutationObserver !== 'undefined') {
+    observadorBotonesApuestasMovil = new MutationObserver(() => {
+      if (esAdminApuesta()) return;
+      const secc = document.getElementById('tab-apuestas');
+      if (!secc) return;
+      const bManual = Array.from(secc.querySelectorAll('button')).find(b => {
+        const txt = (b.textContent || '').replace(/\s+/g, ' ').trim();
+        return /registrar apuesta/i.test(txt);
+      });
+      if (bManual && esMovilApuestas()) {
+        observadorBotonesApuestasMovil.disconnect();
+        aplicarTextoCortoBotonMovil(bManual, 'Registro manual');
+        observadorBotonesApuestasMovil.observe(secc, { childList: true, subtree: true, characterData: true });
+      }
+    });
+    observadorBotonesApuestasMovil.observe(seccion, { childList: true, subtree: true, characterData: true });
   }
 }
 
@@ -1246,6 +1289,7 @@ async function loadApuestas() {
 
   if (typeof window.asegurarBotonNuevaApuestaUsuario === 'function') {
     window.asegurarBotonNuevaApuestaUsuario();
+    ajustarControlesSuperioresApuestasMovil();
   }
 
   try {
