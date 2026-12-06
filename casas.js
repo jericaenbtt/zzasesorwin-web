@@ -24,6 +24,14 @@ function esAdminActual() {
   return Boolean(window.appState?.esAdmin || obtenerPerfilActual()?.rol === 'admin');
 }
 
+function normalizarNombreCasa(str) {
+  return String(str || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function esCasaQPerdidaNombre(nombre) {
+  return normalizarNombreCasa(nombre) === 'q perdida';
+}
+
 function escaparHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -208,9 +216,11 @@ async function loadCasasMap() {
 
   casasMap = {};
   if (!error && data) {
-    data.forEach(c => {
-      casasMap[c.id] = c.nombre;
-    });
+    data
+      .filter(c => esAdminActual() || !esCasaQPerdidaNombre(c.nombre))
+      .forEach(c => {
+        casasMap[c.id] = c.nombre;
+      });
   }
   return casasMap;
 }
@@ -225,7 +235,9 @@ function renderizarTablaCasas() {
 
   let lista = Array.isArray(casasListaCasasCache) ? [...casasListaCasasCache] : [];
 
-  if (esAdmin && usuariosSeleccionadosCasasFiltro.length > 0) {
+  if (!esAdmin) {
+    lista = lista.filter(c => !esCasaQPerdidaNombre(c.nombre));
+  } else if (usuariosSeleccionadosCasasFiltro.length > 0) {
     lista = lista.filter(c => usuariosSeleccionadosCasasFiltro.includes(String(c.perfil_id || '')));
   }
 
@@ -345,7 +357,9 @@ async function loadCasas() {
     return;
   }
 
-  casasListaCasasCache = (data || []).filter(c => esAdmin || !c.es_ficticia_admin);
+  casasListaCasasCache = (data || []).filter(c =>
+    esAdmin ? true : (!c.es_ficticia_admin && !esCasaQPerdidaNombre(c.nombre))
+  );
   renderizarTablaCasas();
 }
 
@@ -547,7 +561,9 @@ async function exportarCasasCSV() {
   }
 
   const { data, error } = await query;
-  const lista = (data || []).filter(c => esAdmin || !c.es_ficticia_admin);
+  const lista = (data || []).filter(c =>
+    esAdmin ? true : (!c.es_ficticia_admin && !esCasaQPerdidaNombre(c.nombre))
+  );
   if (error || lista.length === 0) {
     alert('No hay casas para exportar.');
     return;
