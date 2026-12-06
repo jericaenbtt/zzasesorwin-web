@@ -346,6 +346,7 @@
       const origen = buscarOrigenAdminParaApuesta(apUsr, propuestasAdmin);
       const cantFila = parseFloat(apUsr.cantidad) || 0;
       const resFila = String(apUsr.resultado ?? '').trim().toUpperCase();
+      const sinResultado = !resFila || resFila === 'SIN RESULTADO' || resFila === '--';
       const tipoFila = String(apUsr.tipo || origen?.tipo || '').trim().toLowerCase();
 
       let cuotaQPerdida = 0;
@@ -375,8 +376,14 @@
       volumen += cantFila;
 
       let benFila = 0;
-      if (!resFila || resFila === 'SIN RESULTADO' || resFila === '--') {
+      if (sinResultado) {
         benFila = 0;
+        const cantAdmin = origen && origen.cantidad !== undefined && origen.cantidad !== null
+          ? (parseFloat(origen.cantidad) || 0)
+          : cantFila;
+        if (!esFreeBetRegistro(origen || apUsr)) {
+          enJuego += cantAdmin;
+        }
       } else if (tipoFila === 'sure fb' && (resFila === 'DRAW' || resFila === 'KO' || resFila === 'HL')) {
         benFila = 0;
       } else if (resFila === 'HL') {
@@ -828,6 +835,9 @@
 
       const listaUsuario = Array.isArray(resApUsuario.data) ? resApUsuario.data : [];
       const apuestasUsuarioSinPropuesta = listaUsuario.filter(ap => !esApuestaDePropuesta(ap, mapaCasas));
+      const apuestasResueltasSinQPerdida = apuestasUsuarioSinPropuesta.filter(
+        r => !esApuestaEnCurso(r) && !esCasaQPerdida(r, mapaCasas)
+      );
 
       const apuestasSoloPropuesta = apuestasPropuestaCrudas.filter(ap =>
         esPropuestaPublicadaOn(ap, mapaCasas)
@@ -835,9 +845,8 @@
 
       const totBeneficio = apuestasUsuarioSinPropuesta.reduce((acc, r) => acc + (parseFloat(r.beneficio) || 0), 0);
 
-      // Capital resuelto = suma de cantidad SOLO de apuestas resueltas (excluyendo pendientes)
-      const capitalResuelto = apuestasUsuarioSinPropuesta
-        .filter(r => !esApuestaEnCurso(r))
+      // Capital resuelto = suma de cantidad SOLO de apuestas resueltas (excluyendo pendientes y Q perdida)
+      const capitalResuelto = apuestasResueltasSinQPerdida
         .reduce((acc, r) => acc + (parseFloat(r.cantidad) || 0), 0);
 
       const registrosPendientes = apuestasUsuarioSinPropuesta.filter(r => esApuestaEnCurso(r)).length;
