@@ -1401,7 +1401,8 @@
     const apuestasSinQPerdida = apuestasSinProp.filter(r => !esCasaQPerdida(r, mapaCasas));
     const apuestasResueltasSinQPerdida = apuestasSinQPerdida.filter(r => !esApuestaEnCurso(r));
 
-    const benTot = apuestasSinProp.reduce((acc, r) => acc + (parseFloat(r.beneficio) || 0), 0);
+    // Beneficio total = suma de beneficio de apuestas reales del usuario excluyendo Propuesta y Q perdida
+    const benTot = apuestasSinQPerdida.reduce((acc, r) => acc + (parseFloat(r.beneficio) || 0), 0);
     const capResuelto = apuestasResueltasSinQPerdida.reduce((acc, r) => acc + (parseFloat(r.cantidad) || 0), 0);
     const numResueltos = apuestasResueltasSinQPerdida.length;
     const numPendientes = apuestasSinQPerdida.filter(r => esApuestaEnCurso(r)).length;
