@@ -842,7 +842,8 @@
         esPropuestaPublicadaOn(ap, mapaCasas)
       );
 
-      const totBeneficio = apuestasUsuarioSinPropuesta.reduce((acc, r) => acc + (parseFloat(r.beneficio) || 0), 0);
+      // Beneficio total = suma de beneficio de apuestas reales del usuario excluyendo Propuesta y Q perdida
+      const totBeneficio = apuestasSinQPerdida.reduce((acc, r) => acc + (parseFloat(r.beneficio) || 0), 0);
 
       // Capital resuelto = suma de cantidad SOLO de apuestas resueltas (excluyendo pendientes y Q perdida)
       const capitalResuelto = apuestasResueltasSinQPerdida
@@ -896,7 +897,7 @@
         }
 
         wrapper.innerHTML =
-          construirHtmlResumenMensual(apuestasUsuarioSinPropuesta, 'Resumen Mensual', 'usr') +
+          construirHtmlResumenMensual(apuestasSinQPerdida, 'Resumen Mensual', 'usr') +
           construirHtmlResumenMensual(apuestasSoloPropuesta, 'Resumen Mensual Q_medio', 'prop');
       }
     } catch (err) {
