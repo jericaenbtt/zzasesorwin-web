@@ -344,34 +344,53 @@
 
     filasQPerdida.forEach(apUsr => {
       const origen = buscarOrigenAdminParaApuesta(apUsr, propuestasAdmin);
-      const fuente = origen || apUsr;
-      const cantAdmin = parseFloat(fuente.cantidad) || 0;
-      const resAdmin = String(fuente.resultado ?? '').trim().toUpperCase();
-      const cuotaAdmin = obtenerCuotaEfectivaPropuestaUsuario(fuente);
-      const tipoAdmin = String(fuente.tipo || '').trim().toLowerCase();
+      const cantFila = parseFloat(apUsr.cantidad) || 0;
+      const resFila = String(apUsr.resultado ?? '').trim().toUpperCase();
+      const tipoFila = String(apUsr.tipo || origen?.tipo || '').trim().toLowerCase();
 
-      volumen += cantAdmin;
+      let cuotaQPerdida = 0;
+      const candidatosMedia = [origen?.q_found, origen?.q_media, apUsr.q_media];
+      for (const val of candidatosMedia) {
+        if (val !== null && val !== undefined && String(val).trim() !== '') {
+          const num = parseFloat(String(val).replace(',', '.'));
+          if (Number.isFinite(num) && num > 0) {
+            cuotaQPerdida = num;
+            break;
+          }
+        }
+      }
+      if (cuotaQPerdida <= 0) {
+        const candidatosMin = [origen?.cuota, origen?.q_minima, apUsr.cuota];
+        for (const val of candidatosMin) {
+          if (val !== null && val !== undefined && String(val).trim() !== '') {
+            const num = parseFloat(String(val).replace(',', '.'));
+            if (Number.isFinite(num) && num > 0) {
+              cuotaQPerdida = num;
+              break;
+            }
+          }
+        }
+      }
+
+      volumen += cantFila;
 
       let benFila = 0;
-      if (!resAdmin || resAdmin === 'SIN RESULTADO' || resAdmin === '--') {
+      if (!resFila || resFila === 'SIN RESULTADO' || resFila === '--') {
         benFila = 0;
-        // Igual que Propuesta: no suma dinero real en juego del usuario
+      } else if (tipoFila === 'sure fb' && (resFila === 'DRAW' || resFila === 'KO' || resFila === 'HL')) {
+        benFila = 0;
+      } else if (resFila === 'HL') {
+        benFila = -cantFila / 2;
+      } else if (resFila === 'HW') {
+        benFila = (cantFila * (cuotaQPerdida - 1)) / 2;
+      } else if (resFila === 'DRAW') {
+        benFila = 0;
+      } else if (resFila === 'OK') {
+        benFila = cantFila * (cuotaQPerdida - 1);
+      } else if (resFila === 'KO') {
+        benFila = -cantFila;
       } else {
-        if (tipoAdmin === 'sure fb' && (resAdmin === 'DRAW' || resAdmin === 'KO' || resAdmin === 'HL')) {
-          benFila = 0;
-        } else if (resAdmin === 'HL') {
-          benFila = -cantAdmin / 2;
-        } else if (resAdmin === 'HW') {
-          benFila = (cantAdmin * (cuotaAdmin - 1)) / 2;
-        } else if (resAdmin === 'DRAW') {
-          benFila = 0;
-        } else if (resAdmin === 'OK') {
-          benFila = cantAdmin * (cuotaAdmin - 1);
-        } else if (resAdmin === 'KO') {
-          benFila = -cantAdmin;
-        } else {
-          benFila = parseFloat(fuente.beneficio) || 0;
-        }
+        benFila = parseFloat(apUsr.beneficio) || 0;
       }
 
       beneficio += benFila;
