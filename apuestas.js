@@ -339,15 +339,14 @@ function ajustarControlesSuperioresApuestasMovil() {
   }
 }
 
-function fijarColumnaAccionesYEstilosUsuario() {
-  if (esAdminApuesta()) return;
+function fijarColumnaAccionesYEstilosTabla() {
   const seccion = document.getElementById('tab-apuestas');
   if (!seccion) return;
   const tabla = seccion.querySelector('table');
   if (!tabla) return;
 
   const movil = esMovilApuestas();
-  tabla.style.fontSize = movil ? 'clamp(0.64rem, 2.1vw, 0.74rem)' : '0.8rem';
+  tabla.style.fontSize = movil ? 'clamp(0.64rem, 2.1vw, 0.74rem)' : '0.78rem';
   tabla.style.borderCollapse = 'separate';
   tabla.style.borderSpacing = '0';
 
@@ -361,11 +360,11 @@ function fijarColumnaAccionesYEstilosUsuario() {
       th.style.background = '#0ea5e9';
       th.style.color = '#ffffff';
       th.style.boxShadow = '2px 0 6px rgba(15, 23, 42, 0.25)';
-      th.style.padding = movil ? '5px 4px' : '7px 8px';
-      th.style.fontSize = movil ? '0.65rem' : '0.76rem';
+      th.style.padding = movil ? '5px 4px' : '6px 7px';
+      th.style.fontSize = movil ? '0.65rem' : '0.74rem';
     } else {
-      th.style.padding = movil ? '5px 5px' : '7px 8px';
-      th.style.fontSize = movil ? '0.65rem' : '0.76rem';
+      th.style.padding = movil ? '5px 5px' : '6px 7px';
+      th.style.fontSize = movil ? '0.65rem' : '0.74rem';
     }
   });
 
@@ -380,7 +379,7 @@ function fijarColumnaAccionesYEstilosUsuario() {
       primeraCelda.style.zIndex = '25';
       primeraCelda.style.background = fondoBaseAcciones;
       primeraCelda.style.boxShadow = '2px 0 6px rgba(15, 23, 42, 0.24)';
-      primeraCelda.style.padding = movil ? '4px 4px' : '6px 7px';
+      primeraCelda.style.padding = movil ? '4px 4px' : '5px 6px';
 
       primeraCelda.querySelectorAll('button').forEach(btn => {
         if (movil) {
@@ -388,8 +387,9 @@ function fijarColumnaAccionesYEstilosUsuario() {
           btn.style.fontSize = '0.66rem';
           btn.style.lineHeight = '1.1';
         } else {
-          btn.style.padding = '4px 7px';
-          btn.style.fontSize = '0.75rem';
+          btn.style.padding = '3px 6px';
+          btn.style.fontSize = '0.72rem';
+          btn.style.lineHeight = '1.15';
         }
       });
     }
@@ -402,18 +402,17 @@ function fijarColumnaAccionesYEstilosUsuario() {
           ctrl.style.padding = '2px 4px';
           ctrl.style.fontSize = '0.65rem';
           ctrl.style.height = '24px';
-          ctrl.style.maxWidth = ctrl.tagName === 'SELECT' ? '82px' : '74px';
+          ctrl.style.maxWidth = ctrl.tagName === 'SELECT' ? '86px' : '76px';
         });
       });
     } else {
       tr.querySelectorAll('td:not(:first-child)').forEach(td => {
-        td.style.padding = '6px 7px';
-        td.style.fontSize = '0.78rem';
+        td.style.padding = '5px 6px';
+        td.style.fontSize = '0.76rem';
         td.querySelectorAll('input:not([type="checkbox"]), select').forEach(ctrl => {
-          ctrl.style.padding = '4px 6px';
-          ctrl.style.fontSize = '0.78rem';
-          ctrl.style.height = '28px';
-          ctrl.style.maxWidth = '';
+          ctrl.style.padding = '3px 5px';
+          ctrl.style.fontSize = '0.75rem';
+          ctrl.style.height = '26px';
         });
       });
     }
@@ -484,7 +483,7 @@ window.addEventListener('click', () => {
 
 window.addEventListener('resize', () => {
   ajustarControlesSuperioresApuestasMovil();
-  fijarColumnaAccionesYEstilosUsuario();
+  fijarColumnaAccionesYEstilosTabla();
 });
 
 function formatearFechaHora(valor) {
@@ -703,7 +702,7 @@ function sincronizarCabeceraUsuario() {
       }
     });
 
-    fijarColumnaAccionesYEstilosUsuario();
+    fijarColumnaAccionesYEstilosTabla();
   } catch (err) {
     console.warn('Aviso en sincronizarCabeceraUsuario:', err);
   }
@@ -785,7 +784,7 @@ function asegurarBarraFiltrosAdminApuestas() {
     barra.style.cssText = [
       'display: flex;',
       'flex-wrap: wrap;',
-      'gap: 12px;',
+      'gap: 10px;',
       'align-items: center;',
       'margin-bottom: 10px;',
       'padding: 8px 12px;',
@@ -796,15 +795,15 @@ function asegurarBarraFiltrosAdminApuestas() {
 
     barra.innerHTML = `
       <div style="display: flex; align-items: center; gap: 8px;">
-        <label for="filtroUsuarioApuestasAdmin" style="font-size: 0.78rem; color: var(--text-muted); font-weight: 500;">
+        <label for="filtroUsuarioApuestasAdmin" style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">
           Usuario
         </label>
         <select id="filtroUsuarioApuestasAdmin" multiple size="2" onchange="onCambiarFiltroUsuarioApuestasAdmin(this)"
-          style="min-width: 220px; height: 44px; padding: 3px 6px; font-size: 0.78rem; line-height: 1.25; border-radius: 6px; background: #f8fafc; color: #0f172a;">
+          style="min-width: 215px; height: 42px; padding: 3px 6px; font-size: 0.75rem; line-height: 1.25; border-radius: 6px; background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1;">
         </select>
       </div>
 
-      <button type="button" class="btn" style="background: var(--border-color); color: white; padding: 5px 10px; font-size: 0.76rem;" onclick="limpiarFiltrosApuestasAdmin()">
+      <button type="button" class="btn" style="background: #334155; color: #f8fafc; padding: 5px 10px; font-size: 0.74rem; border-radius: 6px; font-weight: 600;" onclick="limpiarFiltrosApuestasAdmin()">
         Limpiar filtros
       </button>
     `;
@@ -848,7 +847,7 @@ function poblarOpcionesFiltroUsuarioApuestasAdmin() {
     const idStr = String(p.id);
     const selected = usuariosSeleccionadosApuestasFiltro.includes(idStr) ? 'selected' : '';
     const etiqueta = p.email || ('Perfil ' + idStr.slice(0, 8));
-    return `<option value="${escaparHtmlApuesta(idStr)}" ${selected} style="background:#f8fafc; color:#0f172a;">${escaparHtmlApuesta(etiqueta)}</option>`;
+    return `<option value="${escaparHtmlApuesta(idStr)}" ${selected} style="background:#ffffff; color:#0f172a;">${escaparHtmlApuesta(etiqueta)}</option>`;
   }).join('');
 }
 
@@ -1468,27 +1467,38 @@ async function loadApuestas() {
         const fechaApuestaStr = row.fecha ? row.fecha.slice(0, 10) : '';
         const sinResultado = !row.resultado || row.resultado.trim() === '';
 
-        let estiloFondoFecha = '';
+        const esFilaPar = idxFila % 2 === 1;
+        let estiloFondoFila = esFilaPar
+          ? 'background-color: rgba(14, 165, 233, 0.08);'
+          : 'background-color: rgba(255, 255, 255, 0.02);';
+
         if (fechaApuestaStr === hoyStr && sinResultado) {
-          estiloFondoFecha = 'background-color: rgba(236, 72, 153, 0.35);';
+          estiloFondoFila = 'background-color: rgba(236, 72, 153, 0.22);';
         } else if (fechaApuestaStr === hoyStr) {
-          estiloFondoFecha = 'background-color: rgba(16, 185, 129, 0.35);';
+          estiloFondoFila = 'background-color: rgba(16, 185, 129, 0.20);';
         } else if (fechaApuestaStr === ayerStr) {
-          estiloFondoFecha = 'background-color: rgba(245, 158, 11, 0.35);';
+          estiloFondoFila = 'background-color: rgba(245, 158, 11, 0.20);';
         }
 
-        const etiquetaUsuarioAdmin = `<div style="font-size: 0.7rem; color: var(--accent); margin-top: 2px;">${escaparHtmlApuesta(obtenerCorreoUsuarioApuesta(row.perfil_id))}</div>`;
+        const estiloInputAdmin = esFilaPar
+          ? 'background: #f0f9ff; color: #0f172a; border: 1px solid #7dd3fc; font-weight: 600;'
+          : 'background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; font-weight: 600;';
+        const estiloSelectAdmin = esFilaPar
+          ? 'background: #e0f2fe; color: #0f172a; border: 1px solid #38bdf8; font-weight: 600;'
+          : 'background: #ffffff; color: #0f172a; border: 1px solid #94a3b8; font-weight: 600;';
+
+        const etiquetaUsuarioAdmin = `<div style="font-size: 0.68rem; color: #38bdf8; font-weight: 600; margin-top: 2px; line-height: 1.15;">${escaparHtmlApuesta(obtenerCorreoUsuarioApuesta(row.perfil_id))}</div>`;
         const estaOn = Boolean(row.publicar_propuesta);
-        const botonTogglePropuesta = `<button type="button" class="btn ${estaOn ? 'btn-success' : 'btn-secondary'}" onclick="alternarPublicarPropuesta(${row.id}, ${estaOn})" title="Compartir propuesta con usuarios" style="padding: 2px 7px; font-size: 0.7rem; font-weight: 600;">${estaOn ? 'ON' : 'OFF'}</button>`;
+        const botonTogglePropuesta = `<button type="button" class="btn ${estaOn ? 'btn-success' : 'btn-secondary'}" onclick="alternarPublicarPropuesta(${row.id}, ${estaOn})" title="Compartir propuesta con usuarios" style="padding: 2px 6px; font-size: 0.66rem; font-weight: 700; border-radius: 5px;">${estaOn ? 'ON' : 'OFF'}</button>`;
 
         const opcionesCasaAdmin = Object.entries(mapaCasas)
-          .map(([id, nom]) => `<option value="${id}" ${row.casa_id == id ? 'selected' : ''} style="background:#f8fafc; color:#0f172a;">${escaparHtmlApuesta(nom)}</option>`)
+          .map(([id, nom]) => `<option value="${id}" ${row.casa_id == id ? 'selected' : ''} style="background:#ffffff; color:#0f172a;">${escaparHtmlApuesta(nom)}</option>`)
           .join('');
 
         return `
-          <tr id="fila_${row.id}" data-id="${row.id}" style="${estiloFondoFecha}">
+          <tr id="fila_${row.id}" data-id="${row.id}" style="${estiloFondoFila}">
             <td>
-              <div class="actions-cell" style="display: flex; gap: 4px; flex-direction: row; align-items: center; white-space: nowrap;">
+              <div class="actions-cell" style="display: flex; gap: 3px; flex-direction: row; align-items: center; white-space: nowrap;">
                 ${botonTogglePropuesta}
                 <button id="btn_editar_${row.id}" class="btn btn-primary" onclick="habilitarEdicionApuesta(${row.id})" title="Editar"><i class="bi bi-pencil-square"></i></button>
                 <button id="btn_guardar_${row.id}" class="btn btn-success" onclick="guardarApuesta(${row.id})" title="Guardar cambios" style="display:none;"><i class="bi bi-check-lg"></i></button>
@@ -1497,43 +1507,43 @@ async function loadApuestas() {
                 <button class="btn btn-danger" onclick="eliminarApuesta(${row.id})" title="Eliminar"><i class="bi bi-trash"></i></button>
               </div>
             </td>
-            <td>#${row.id}</td>
-            <td><input type="text" id="fecha_${row.id}" value="${escaparHtmlApuesta(fechaVisual)}" style="width:110px;" title="Formato: DD/MM HH:mm" disabled></td>
+            <td style="font-weight: 700; color: #e2e8f0; font-size: 0.72rem;">#${row.id}</td>
+            <td><input type="text" id="fecha_${row.id}" value="${escaparHtmlApuesta(fechaVisual)}" style="width:98px; ${estiloInputAdmin}" title="Formato: DD/MM HH:mm" disabled></td>
             <td>
-              <select id="casa_${row.id}" style="background:#f8fafc; color:#0f172a;" disabled>
-                <option value="" style="background:#f8fafc; color:#0f172a;">-- Casa --</option>
+              <select id="casa_${row.id}" style="${estiloSelectAdmin}" disabled>
+                <option value="" style="background:#ffffff; color:#0f172a;">-- Casa --</option>
                 ${opcionesCasaAdmin}
               </select>
               ${etiquetaUsuarioAdmin}
             </td>
             <td>
-              <select id="tipo_${row.id}" style="background:#f8fafc; color:#0f172a;" disabled>
-                ${['Sure FB', '1 Value', '2 Values comb.', 'Sure', 'Híbrido'].map(t => `<option ${row.tipo === t ? 'selected' : ''} style="background:#f8fafc; color:#0f172a;">${t}</option>`).join('')}
+              <select id="tipo_${row.id}" style="${estiloSelectAdmin}" disabled>
+                ${['Sure FB', '1 Value', '2 Values comb.', 'Sure', 'Híbrido'].map(t => `<option ${row.tipo === t ? 'selected' : ''} style="background:#ffffff; color:#0f172a;">${t}</option>`).join('')}
               </select>
             </td>
-            <td><input type="text" id="evento_${row.id}" value="${escaparHtmlApuesta(eventoTexto)}" title="${escaparHtmlApuesta(eventoTexto)}" disabled></td>
-            <td><input type="text" id="liga_${row.id}" value="${escaparHtmlApuesta(ligaTexto)}" title="${escaparHtmlApuesta(ligaTexto)}" disabled></td>
-            <td><input type="text" id="mercado_${row.id}" value="${escaparHtmlApuesta(mercadoTexto)}" title="${escaparHtmlApuesta(mercadoTexto)}" disabled></td>
-            <td><input type="text" id="deporte_${row.id}" value="${escaparHtmlApuesta(deporteTexto)}" disabled></td>
-            <td>
-              <input type="text" inputmode="decimal" id="error_pct_${row.id}" value="${escaparHtmlApuesta(row.error_pct ?? '')}" style="width:55px;" disabled> %
+            <td><input type="text" id="evento_${row.id}" value="${escaparHtmlApuesta(eventoTexto)}" title="${escaparHtmlApuesta(eventoTexto)}" style="width:145px; ${estiloInputAdmin}" disabled></td>
+            <td><input type="text" id="liga_${row.id}" value="${escaparHtmlApuesta(ligaTexto)}" title="${escaparHtmlApuesta(ligaTexto)}" style="width:125px; ${estiloInputAdmin}" disabled></td>
+            <td><input type="text" id="mercado_${row.id}" value="${escaparHtmlApuesta(mercadoTexto)}" title="${escaparHtmlApuesta(mercadoTexto)}" style="width:145px; ${estiloInputAdmin}" disabled></td>
+            <td><input type="text" id="deporte_${row.id}" value="${escaparHtmlApuesta(deporteTexto)}" style="width:92px; ${estiloInputAdmin}" disabled></td>
+            <td style="white-space: nowrap;">
+              <input type="text" inputmode="decimal" id="error_pct_${row.id}" value="${escaparHtmlApuesta(row.error_pct ?? '')}" style="width:52px; ${estiloInputAdmin}" disabled> %
             </td>
-            <td>
-              <input type="text" inputmode="decimal" id="roi_${row.id}" value="${escaparHtmlApuesta(row.roi ?? '')}" style="width:55px;" disabled> %
+            <td style="white-space: nowrap;">
+              <input type="text" inputmode="decimal" id="roi_${row.id}" value="${escaparHtmlApuesta(row.roi ?? '')}" style="width:52px; ${estiloInputAdmin}" disabled> %
             </td>
-            <td><input type="number" step="0.001" id="cuota_${row.id}" value="${escaparHtmlApuesta(cuotaValor)}" style="width:80px;" disabled></td>
-            <td><input type="number" step="0.001" id="q_found_${row.id}" value="${escaparHtmlApuesta(qFoundValor)}" style="width:80px;" title="Media de Q_found de usuarios para este evento" disabled></td>
-            <td><input type="number" step="0.01" id="k_pct_${row.id}" value="${row.k_pct || 0}" style="width:70px;" disabled></td>
-            <td><input type="number" step="0.01" id="cant_${row.id}" value="${escaparHtmlApuesta(cantidadValor)}" style="width:90px;" disabled></td>
+            <td><input type="number" step="0.001" id="cuota_${row.id}" value="${escaparHtmlApuesta(cuotaValor)}" style="width:74px; ${estiloInputAdmin}" disabled></td>
+            <td><input type="number" step="0.001" id="q_found_${row.id}" value="${escaparHtmlApuesta(qFoundValor)}" style="width:74px; ${estiloInputAdmin}" title="Media de Q_found de usuarios para este evento" disabled></td>
+            <td><input type="number" step="0.01" id="k_pct_${row.id}" value="${row.k_pct || 0}" style="width:64px; ${estiloInputAdmin}" disabled></td>
+            <td><input type="number" step="0.01" id="cant_${row.id}" value="${escaparHtmlApuesta(cantidadValor)}" style="width:82px; ${estiloInputAdmin}" disabled></td>
             <td>
-              <select id="res_${row.id}" style="background:#f8fafc; color:#0f172a;" disabled>
-                ${['', 'OK', 'KO', 'DRAW', 'HL', 'HW'].map(r => `<option value="${r}" ${resultadoValor === r ? 'selected' : ''} style="background:#f8fafc; color:#0f172a;">${r || '--'}</option>`).join('')}
+              <select id="res_${row.id}" style="${estiloSelectAdmin}" disabled>
+                ${['', 'OK', 'KO', 'DRAW', 'HL', 'HW'].map(r => `<option value="${r}" ${resultadoValor === r ? 'selected' : ''} style="background:#ffffff; color:#0f172a;">${r || '--'}</option>`).join('')}
               </select>
             </td>
-            <td id="bene_${row.id}" style="font-weight:bold; color:${beneficioCalculado >= 0 ? 'var(--success)' : 'var(--danger)'}">${beneficioCalculado.toFixed(2)} €</td>
-            <td><input type="text" id="libre_${row.id}" value="${escaparHtmlApuesta(libreTexto)}" title="${escaparHtmlApuesta(libreTexto)}" disabled></td>
-            <td><input type="number" id="ano_${row.id}" value="${row.ano || new Date().getFullYear()}" style="width:70px;" disabled></td>
-            <td><input type="text" id="fecha_click_${row.id}" value="${escaparHtmlApuesta(fechaClickVisual)}" style="width:110px;" title="Formato: DD/MM HH:mm" disabled></td>
+            <td id="bene_${row.id}" style="font-weight:700; font-size:0.74rem; padding:3px 6px; border-radius:4px; background:rgba(255,255,255,0.06); color:${beneficioCalculado >= 0 ? '#34d399' : '#fb7185'}">${beneficioCalculado.toFixed(2)} €</td>
+            <td><input type="text" id="libre_${row.id}" value="${escaparHtmlApuesta(libreTexto)}" title="${escaparHtmlApuesta(libreTexto)}" style="width:120px; ${estiloInputAdmin}" disabled></td>
+            <td><input type="number" id="ano_${row.id}" value="${row.ano || new Date().getFullYear()}" style="width:64px; ${estiloInputAdmin}" disabled></td>
+            <td><input type="text" id="fecha_click_${row.id}" value="${escaparHtmlApuesta(fechaClickVisual)}" style="width:98px; ${estiloInputAdmin}" title="Formato: DD/MM HH:mm" disabled></td>
           </tr>
         `;
       }
